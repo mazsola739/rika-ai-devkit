@@ -1,0 +1,21 @@
+{
+  "name": "rika-ai-devkit",
+  "version": "0.1.0",
+  "description": "Rika AI Dev Kit: developer tools for AI coding agents: project overview, checks, a local web page, and several AI agents on one repository without stepping on each other",
+  "license": "MIT",
+  "keywords": ["ai", "agents", "ai-agents", "devkit", "mcp", "multi-agent", "claude-code", "developer-tools", "pre-commit", "worktree", "bun"],
+  "repository": { "type": "git", "url": "git+https://github.com/mazsola739/rika-ai-devkit.git" },
+  "homepage": "https://github.com/mazsola739/rika-ai-devkit#readme",
+  "type": "module",
+  "bin": {
+    "rika": "bin/rika.mjs",
+    "rika-ai-devkit": "bin/rika.mjs"
+  },
+  "files": ["bin/rika.mjs", "src/", "templates/", "docs/", "README.md", "LICENSE"],
+  "scripts": {
+    "test": "bun test"
+  },
+  "engines": {
+    "bun": ">=1.4"
+  }
+}

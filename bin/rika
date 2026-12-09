@@ -1,0 +1,3 @@
+#!/bin/sh
+# rika on the PATH (a plugin's bin/ folder is on the Bash PATH while the plugin is on).
+exec bun "$(dirname "$0")/rika.mjs" "$@"

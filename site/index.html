@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rika AI Dev Kit</title>
+<meta name="description" content="Developer tools for AI coding agents: a project overview, checks, tests, a task board and several agents on one repository. Bun and git, no dependencies.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M14 10 18.5 1.5 19 10z' fill='%230284C7'/%3E%3Crect x='5' y='10' width='22' height='16' rx='4' fill='%230284C7'/%3E%3Crect x='10' y='15.5' width='3.5' height='4.5' rx='1' fill='white'/%3E%3Crect x='18.5' y='15.5' width='3.5' height='4.5' rx='1' fill='white'/%3E%3Crect x='2' y='14.5' width='3' height='7' fill='%230284C7'/%3E%3Crect x='27' y='14.5' width='3' height='7' fill='%230284C7'/%3E%3C/svg%3E">
+<style>
+  :root { --bg:#f5f9fd; --surface:#fff; --border:#e0eaf3; --text:#0c1b2a; --text-2:#46607a; --text-3:#7a90a6; --accent:#0284c7;
+    --navy:#0c2a44; --sky:#38bdf8; --code:#071220; --code-text:#d3e2f0; color-scheme:light; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0a111c; --surface:#101b2a; --border:#1b2a3d; --text:#e8f1fa; --text-2:#a3b6ca; --text-3:#6f87a3; --accent:#38bdf8; --navy:#0c1624; --code:#060c15; color-scheme:dark; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.6 Inter, 'Segoe UI', system-ui, -apple-system, sans-serif; -webkit-font-smoothing:antialiased; }
+  a { color:var(--accent); }
+  code, pre { font-family:'Cascadia Code', 'JetBrains Mono', ui-monospace, Consolas, monospace; }
+  .wrap { max-width:1080px; margin:0 auto; padding:0 24px; }
+  .logo .b { fill:var(--sky); } .logo .s { stroke:var(--sky); fill:none; stroke-width:2.4; } .logo .f { fill:var(--navy); } .logo .fs { stroke:var(--navy); fill:none; }
+
+  header.hero { background:radial-gradient(900px 420px at 80% 30%, rgba(56,189,248,.16), transparent 70%), var(--navy); color:#e6f3fc; padding:20px 0 72px; border-bottom:1px solid rgba(56,189,248,.18); }
+  .top { display:flex; align-items:center; gap:10px; }
+  .top b { color:#fff; font-size:16px; } .top small { display:block; color:#8fb3d1; font-size:12px; margin-top:-3px; }
+  .top nav { margin-left:auto; display:flex; gap:20px; font-size:14px; }
+  .top nav a { color:#cfe3f5; text-decoration:none; } .top nav a:hover { color:#fff; }
+  .hero-grid { display:grid; grid-template-columns:minmax(0, 1.1fr) minmax(0, 1fr); gap:48px; align-items:center; margin-top:64px; }
+  .hero h1 { margin:0; font-size:44px; line-height:1.1; letter-spacing:-.025em; color:#fff; font-weight:700; }
+  .hero h1 span { color:var(--sky); }
+  .hero p.lead { margin:18px 0 28px; font-size:17px; color:#b6cfe4; max-width:520px; }
+  .cta { display:flex; flex-wrap:wrap; gap:12px; }
+  .btn { display:inline-flex; align-items:center; gap:8px; height:44px; padding:0 20px; border-radius:5px; font-weight:600; font-size:15px; text-decoration:none; border:1px solid transparent; }
+  .btn.primary { background:var(--sky); color:#04202f; } .btn.primary:hover { filter:brightness(1.07); }
+  .btn.ghost { border-color:rgba(255,255,255,.2); color:#e6f3fc; } .btn.ghost:hover { background:rgba(255,255,255,.06); }
+  .shot { display:block; position:relative; border-radius:6px; overflow:hidden; border:1px solid rgba(255,255,255,.12); box-shadow:0 24px 60px rgba(0,0,0,.4); background:#0a111c; aspect-ratio:16/10; }
+  .shot iframe { position:absolute; top:0; left:0; width:1400px; height:875px; border:0; transform-origin:0 0; pointer-events:none; }
+  .shot .play { position:absolute; inset:0; display:grid; place-items:center; background:linear-gradient(transparent 55%, rgba(6,12,21,.6)); color:#fff; font-weight:600; opacity:0; transition:opacity .15s; }
+  .shot:hover .play { opacity:1; }
+
+  section { padding:72px 0; }
+  section h2 { margin:0 0 8px; font-size:28px; letter-spacing:-.02em; }
+  section p.sub { margin:0 0 32px; color:var(--text-2); max-width:640px; }
+  .grid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:16px; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:20px; }
+  .card .ic { width:36px; height:36px; border-radius:5px; display:grid; place-items:center; background:color-mix(in srgb, var(--accent) 12%, transparent); color:var(--accent); }
+  .card .ic svg { width:19px; height:19px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .card h3 { margin:14px 0 6px; font-size:16px; }
+  .card p { margin:0; color:var(--text-2); font-size:14px; }
+  .card code { font-size:12.5px; color:var(--text); }
+
+  .steps { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:16px; }
+  .steps h3 { margin:0 0 10px; font-size:15px; }
+  pre { margin:0; padding:14px 16px; border-radius:5px; background:var(--code); color:var(--code-text); font-size:13px; line-height:1.6; overflow-x:auto; }
+  pre .c { color:#6f87a3; }
+  table { width:100%; border-collapse:collapse; background:var(--surface); border:1px solid var(--border); border-radius:6px; overflow:hidden; font-size:14px; }
+  td { padding:11px 16px; border-top:1px solid var(--border); vertical-align:top; }
+  tr:first-child td { border-top:0; }
+  td:first-child { white-space:nowrap; width:1%; font-weight:600; }
+  td code { font-size:13px; }
+  .alt { background:var(--surface); border-top:1px solid var(--border); border-bottom:1px solid var(--border); }
+  footer { padding:32px 0 48px; color:var(--text-3); font-size:13px; }
+  footer .wrap { display:flex; flex-wrap:wrap; gap:8px 24px; align-items:center; }
+  footer a { color:var(--text-2); }
+
+  @media (max-width:860px) {
+    .hero-grid, .steps { grid-template-columns:1fr; }
+    .grid { grid-template-columns:1fr; }
+    .hero h1 { font-size:34px; }
+    .top nav a:not(.gh) { display:none; }
+  }
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <div class="top">
+      <svg class="logo" width="38" height="38" viewBox="0 0 32 32" aria-hidden="true"><path d="M14 10 18.5 1.5 19 10z" class="b"/><path d="M15.2 7.6l3.3-.9M16.4 4.9l2.3-.6" class="fs" stroke-width="1"/><rect x="5" y="10" width="22" height="16" rx="4" class="b"/><rect x="10" y="15.5" width="3.5" height="4.5" rx="1" class="f"/><rect x="18.5" y="15.5" width="3.5" height="4.5" rx="1" class="f"/><rect x="2" y="14.5" width="3" height="7" class="b"/><rect x="27" y="14.5" width="3" height="7" class="b"/><path d="M11 29.5h10" class="s"/><path d="M25.5 3.5l.7 1.6 1.6.7-1.6.7-.7 1.6-.7-1.6-1.6-.7 1.6-.7zM6.5 4.5l.5 1.1 1.1.5-1.1.5-.5 1.1-.5-1.1-1.1-.5 1.1-.5z" class="b"/><path d="M12.5 22.3q3.5 2 7 0" class="fs" stroke-width="1.4" stroke-linecap="round"/></svg>
+      <div><b>Rika</b><small>AI Dev Kit</small></div>
+      <nav><a href="#features">Features</a><a href="#start">Get started</a><a href="#plugins">Plugins</a><a href="https://mazsola739.github.io/mazsola739/" target="_blank" rel="noopener">By Rika</a><a class="gh" href="https://github.com/mazsola739/rika-ai-devkit" target="_blank" rel="noopener">GitHub</a></nav>
+    </div>
+    <div class="hero-grid">
+      <div>
+        <h1>Tools for working with <span>AI coding agents</span></h1>
+        <p class="lead">A short project overview for every agent, the checks and tests with only what failed, a task board, and several agents on one repository without stepping on each other. Bun and git, nothing else.</p>
+        <div class="cta">
+          <a class="btn primary" href="demo.html" target="_blank" rel="noopener">Launch the demo
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          <a class="btn ghost" href="https://github.com/mazsola739/rika-ai-devkit" target="_blank" rel="noopener">View on GitHub</a>
+          <a class="btn ghost" href="https://github.com/sponsors/mazsola739" target="_blank" rel="noopener"><span style="color:#f472b6">♥</span> Sponsor</a>
+        </div>
+      </div>
+      <a class="shot" href="demo.html" target="_blank" rel="noopener" aria-label="Launch the demo"><iframe src="demo.html#preview" tabindex="-1" title="Demo preview" loading="lazy"></iframe><span class="play">Click to try it</span></a>
+    </div>
+  </div>
+</header>
+
+<section id="features">
+  <div class="wrap">
+    <h2>What it does</h2>
+    <p class="sub">Every tool works from the command line with short output, so an agent can use what a person clicks on the web page.</p>
+    <div class="grid">
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></div><h3>Project overview</h3><p>At session start an agent gets the commands, docs, git state, other agents and open tasks. <code>rika context</code>, <code>rika map</code></p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg></div><h3>Checks</h3><p>Typecheck, lint, format: plain commands from <code>rika.config.json</code>, on commit and before an agent stops. Only failures are reported.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7 15h10"/></svg></div><h3>Tests</h3><p>Runs the project's tests and keeps only what failed, with the file, the line and the reason. <code>rika test --failed</code></p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/></svg></div><h3>Task board</h3><p>One board for people and agents, committed with the code. Two agents never take the same task. <code>rika task take</code></p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="12" r="2.2"/><path d="M6 8.2v7.6M8 6.8c5 .5 8 2 9.2 3.4M8 17.2c5-.5 8-2 9.2-3.4"/></svg></div><h3>Several agents</h3><p>A worktree, branch and ports per agent, file claims, conflict warnings before the merge, and handoff notes. <code>rika work</code></p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="1.5"/><path d="M8 21h8M7 9l3 2.5L7 14M12 14h5"/></svg></div><h3>Web page and MCP</h3><p>Start servers, run checks and tests, review and merge branches at <code>localhost:1337</code>. The same tools over MCP.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="start" class="alt">
+  <div class="wrap">
+    <h2>Get started</h2>
+    <p class="sub">Needs <a href="https://bun.sh" target="_blank" rel="noopener">Bun</a> 1.4 and git. The project itself can be any stack.</p>
+    <div class="steps">
+      <div><h3>As Claude Code plugins</h3><pre>/plugin marketplace add mazsola739/rika-ai-devkit
+/plugin install rika-context@rika-ai-devkit</pre></div>
+      <div><h3>From the command line</h3><pre><span class="c"># add the config and the git hook to a project</span>
+bunx rika-ai-devkit init
+<span class="c"># open the web page</span>
+bunx rika-ai-devkit ui</pre></div>
+    </div>
+  </div>
+</section>
+
+<section id="plugins">
+  <div class="wrap">
+    <h2>Plugins</h2>
+    <p class="sub">Each one can be turned on alone.</p>
+    <table>
+      <tr><td><code>rika-context</code></td><td>The project overview at session start, the file map, the scout agent</td></tr>
+      <tr><td><code>rika-check</code></td><td><code>/rika-check:check</code> and the validator agent, which reports only what failed</td></tr>
+      <tr><td><code>rika-stop-check</code></td><td>Before an agent finishes, the checks run on the files it changed</td></tr>
+      <tr><td><code>rika-team</code></td><td>Sessions, file claims, worktrees and conflict warnings for several agents</td></tr>
+      <tr><td><code>rika-tasks</code></td><td>The shared task board and <code>/rika-tasks:next</code></td></tr>
+      <tr><td><code>rika-ui</code></td><td><code>/rika-ui:ui</code> opens the web page</td></tr>
+      <tr><td><code>rika-mcp</code></td><td>The same tools as an MCP server</td></tr>
+    </table>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap"><span>Rika AI Dev Kit · MIT license · made by <a href="https://mazsola739.github.io/mazsola739/" target="_blank" rel="noopener">Rika</a></span><a href="https://github.com/mazsola739/rika-ai-devkit" target="_blank" rel="noopener">GitHub</a><a href="https://github.com/mazsola739/rika-ai-devkit/tree/main/docs" target="_blank" rel="noopener">Documentation</a><a href="demo.html" target="_blank" rel="noopener">Demo</a><a href="https://github.com/sponsors/mazsola739" target="_blank" rel="noopener">♥ Sponsor</a></div>
+</footer>
+<script>
+  // Scale the live demo preview to its frame.
+  const shot = document.querySelector('.shot'), frame = shot.querySelector('iframe');
+  const fit = () => (frame.style.transform = `scale(${shot.clientWidth / 1400})`);
+  addEventListener('resize', fit);
+  fit();
+</script>
+</body>
+</html>

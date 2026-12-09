@@ -1,0 +1,109 @@
+{
+  "name": "rika-ai-devkit",
+  "owner": { "name": "mazsola739" },
+  "description": "AI-friendly developer tools: project overview, checks, a web page, and several agents on one repository without stepping on each other. Each plugin can be turned on or off alone.",
+  "plugins": [
+    {
+      "name": "rika-context",
+      "description": "Session-start project overview (commands, docs, git state, other agents, tasks), a file map with exports, the scout agent and the rika skill.",
+      "version": "0.1.0",
+      "source": "./",
+      "strict": false,
+      "category": "productivity",
+      "commands": ["./plugins/context/commands/"],
+      "agents": ["./plugins/context/agents/scout.md"],
+      "skills": ["./plugins/context/skills/"],
+      "hooks": {
+        "SessionStart": [
+          {
+            "matcher": "startup|resume|clear|compact",
+            "hooks": [{ "type": "command", "command": "bun \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook session-start" }]
+          }
+        ]
+      }
+    },
+    {
+      "name": "rika-check",
+      "description": "/rika-check:check runs the project's checks from rika.config.json; the validator agent reports only what failed.",
+      "version": "0.1.0",
+      "source": "./",
+      "strict": false,
+      "category": "development",
+      "commands": ["./plugins/check/commands/"],
+      "agents": ["./plugins/check/agents/validator.md"]
+    },
+    {
+      "name": "rika-stop-check",
+      "description": "Before an agent finishes, the checks run on the files it changed; a failure sends it back to fix them (once).",
+      "version": "0.1.0",
+      "source": "./",
+      "strict": false,
+      "category": "development",
+      "hooks": {
+        "Stop": [
+          {
+            "hooks": [{ "type": "command", "command": "bun \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook stop", "timeout": 600 }]
+          }
+        ]
+      }
+    },
+    {
+      "name": "rika-ui",
+      "description": "/rika-ui:ui opens a local web page: start and stop servers, run checks, the task board, the agents at work.",
+      "version": "0.1.0",
+      "source": "./",
+      "strict": false,
+      "category": "development",
+      "commands": ["./plugins/ui/commands/"]
+    },
+    {
+      "name": "rika-team",
+      "description": "Several agent sessions on one repository: files an agent edits are claimed so another session cannot overwrite them, worktrees with their own ports, shared dev servers.",
+      "version": "0.1.0",
+      "source": "./",
+      "strict": false,
+      "category": "productivity",
+      "commands": ["./plugins/team/commands/"],
+      "skills": ["./plugins/team/skills/"],
+      "hooks": {
+        "SessionStart": [
+          {
+            "hooks": [{ "type": "command", "command": "bun \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook team-start" }]
+          }
+        ],
+        "PreToolUse": [
+          {
+            "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+            "hooks": [{ "type": "command", "command": "bun \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook pre-edit" }]
+          }
+        ],
+        "SessionEnd": [
+          {
+            "hooks": [{ "type": "command", "command": "bun \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook session-end" }]
+          }
+        ]
+      }
+    },
+    {
+      "name": "rika-mcp",
+      "description": "The rika commands as MCP tools (context, map, check, test, server, work, team, task, note, doctor), for agents that prefer tools to the shell.",
+      "version": "0.1.0",
+      "source": "./",
+      "strict": false,
+      "category": "development",
+      "mcpServers": {
+        "rika": { "command": "bun", "args": ["${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs", "mcp"] }
+      }
+    },
+    {
+      "name": "rika-tasks",
+      "description": "A task board in the repository (rika task, and on the web page); an agent takes a task, so two never take the same one.",
+      "version": "0.1.0",
+      "source": "./",
+      "strict": false,
+      "category": "productivity",
+      "commands": ["./plugins/tasks/commands/"],
+      "skills": ["./plugins/tasks/skills/"]
+    }
+  ]
+}
