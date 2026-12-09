@@ -1,16 +1,24 @@
+<p align="center"><img src="https://raw.githubusercontent.com/mazsola739/rika-ai-devkit/main/site/logo.svg" width="96" height="96" alt="Rika AI Dev Kit logo"></p>
+
 # Rika AI Dev Kit
+
+[![npm](https://img.shields.io/npm/v/rika-ai-devkit?color=0284c7)](https://www.npmjs.com/package/rika-ai-devkit)
+[![tests](https://github.com/mazsola739/rika-ai-devkit/actions/workflows/test.yml/badge.svg)](https://github.com/mazsola739/rika-ai-devkit/actions/workflows/test.yml)
+[![website](https://img.shields.io/badge/website-demo-38bdf8)](https://mazsola739.github.io/rika-ai-devkit/)
+[![license: MIT](https://img.shields.io/badge/license-MIT-0c2a44)](https://github.com/mazsola739/rika-ai-devkit/blob/main/LICENSE)
+[![Sponsor](https://img.shields.io/badge/%E2%99%A5-Sponsor-ea4aaa)](https://mazsola739.github.io/mazsola739/support/)
 
 AI-friendly developer tools, built once and shared between projects: a short project overview for agents, the
 project's checks, a local web page, and several AI agents working side by side on one repository. Needs
 [Bun](https://bun.sh) 1.4 and git; the project itself can be any stack, since the checks are plain commands.
 
 Website, with a clickable demo of the web page and a guided tour: <https://mazsola739.github.io/rika-ai-devkit/>
-(the source is in [site/](site/); `bun site/build.mjs` rebuilds the demo).
+(the source is in [site/](https://github.com/mazsola739/rika-ai-devkit/tree/main/site); `bun site/build.mjs` rebuilds the demo).
 
-On npm as `rika-ai-devkit`; the command is `rika`. The full documentation is in [docs/](docs/README.md):
-[getting started](docs/getting-started.md), [several agents](docs/multi-agent.md), [commands](docs/commands.md),
-[configuration](docs/configuration.md), [the web page](docs/web-page.md), [plugins](docs/plugins.md),
-[MCP](docs/mcp.md), [how it works](docs/how-it-works.md), [troubleshooting](docs/troubleshooting.md).
+On npm as [`rika-ai-devkit`](https://www.npmjs.com/package/rika-ai-devkit); the command is `rika`. The full documentation is in [docs/](https://github.com/mazsola739/rika-ai-devkit/blob/main/docs/README.md):
+[getting started](https://github.com/mazsola739/rika-ai-devkit/blob/main/docs/getting-started.md), [several agents](https://github.com/mazsola739/rika-ai-devkit/blob/main/docs/multi-agent.md), [commands](https://github.com/mazsola739/rika-ai-devkit/blob/main/docs/commands.md),
+[configuration](https://github.com/mazsola739/rika-ai-devkit/blob/main/docs/configuration.md), [the web page](https://github.com/mazsola739/rika-ai-devkit/blob/main/docs/web-page.md), [plugins](https://github.com/mazsola739/rika-ai-devkit/blob/main/docs/plugins.md),
+[MCP](https://github.com/mazsola739/rika-ai-devkit/blob/main/docs/mcp.md), [how it works](https://github.com/mazsola739/rika-ai-devkit/blob/main/docs/how-it-works.md), [troubleshooting](https://github.com/mazsola739/rika-ai-devkit/blob/main/docs/troubleshooting.md).
 
 ## As Claude Code plugins
 
@@ -177,7 +185,7 @@ agents never take the same task. Change them only through `rika task` or the pag
 `bun test`. The layout: `bin/rika.mjs` (the command), `src/` (one file per command), `plugins/` (the plugins'
 commands, agents and skills), `.claude-plugin/marketplace.json` (the plugins and their hooks), `templates/` (what
 `init` copies). Try the plugins from a clone: `/plugin marketplace add <path to the clone>`. What is built and what is
-next: [docs/plan.md](docs/plan.md).
+next: [docs/plan.md](https://github.com/mazsola739/rika-ai-devkit/blob/main/docs/plan.md).
 
 ## Sponsor
 
@@ -185,4 +193,4 @@ If the dev kit saves you time, you can support its work on [GitHub Sponsors](htt
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](https://github.com/mazsola739/rika-ai-devkit/blob/main/LICENSE).
