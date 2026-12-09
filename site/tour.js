@@ -6,7 +6,7 @@
       page: 'dashboard',
       title: 'Rika AI Dev Kit',
       html: `<p>Tools for working with AI coding agents: a short project overview for every agent, the checks and tests
-        with only what failed, and several agents on one repository without stepping on each other.</p>
+        with only what failed, and several agents working side by side on one repository.</p>
         <p>This is the real web page (<code>rika ui</code>) on sample data: <i>Deep Thought</i>, a project
         that computes the Answer while four agent sessions look for the Question. Everything is clickable; nothing
         really runs. Don't panic.</p>`,
@@ -27,7 +27,7 @@
     },
     {
       page: 'agents',
-      title: 'Agents that do not collide',
+      title: 'Agents side by side',
       html: `<p>Four sessions: two in worktrees of their own (own branch, own ports +10, +20), two in the main
         folder. Each file an agent edits is claimed. When the second agent in <i>main</i> tries the README the first
         one edits, the edit is stopped and it reads:</p>

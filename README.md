@@ -1,7 +1,7 @@
 # Rika AI Dev Kit
 
 AI-friendly developer tools, built once and shared between projects: a short project overview for agents, the
-project's checks, a local web page, and several AI agents on one repository without stepping on each other. Needs
+project's checks, a local web page, and several AI agents working side by side on one repository. Needs
 [Bun](https://bun.sh) 1.4 and git; the project itself can be any stack, since the checks are plain commands.
 
 Website, with a clickable demo of the web page and a guided tour: <https://mazsola739.github.io/rika-ai-devkit/>

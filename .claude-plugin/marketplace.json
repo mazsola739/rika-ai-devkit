@@ -1,7 +1,7 @@
 {
   "name": "rika-ai-devkit",
   "owner": { "name": "mazsola739" },
-  "description": "AI-friendly developer tools: project overview, checks, a web page, and several agents on one repository without stepping on each other. Each plugin can be turned on or off alone.",
+  "description": "AI-friendly developer tools: project overview, checks, a web page, and several agents working side by side on one repository. Each plugin can be turned on or off alone.",
   "plugins": [
     {
       "name": "rika-context",

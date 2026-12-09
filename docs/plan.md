@@ -6,7 +6,7 @@ One set of general developer tools that a project adds instead of rebuilding. Ev
 with short output, so that an AI agent can use what a person clicks. Nothing specific to one project goes in.
 
 Two aims steer what goes in: working with AI agents takes fewer steps, and several agents can work on one project at
-the same time without stepping on each other.
+the same time, side by side, without getting in each other's way.
 
 ## Round 1 (built, 2026-12-07)
 
