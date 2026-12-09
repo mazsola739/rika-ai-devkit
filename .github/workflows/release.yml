@@ -1,6 +1,7 @@
 name: release
 
-# Push a tag like v0.1.0 (the version in package.json) and the package goes to npm, with provenance.
+# Push a tag like v0.1.1 (the version in package.json) and the package goes to npm.
+# No token: npm trusts this workflow (Trusted Publishing, set on the package's npm settings page).
 on:
   push:
     tags: ['v*']
@@ -17,12 +18,10 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           registry-url: https://registry.npmjs.org
       - run: git config --global user.name ci && git config --global user.email ci@example.com
       - run: bun test
       - name: The tag matches package.json
         run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
-      - run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - run: npm publish --access public
