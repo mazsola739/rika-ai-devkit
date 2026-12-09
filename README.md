@@ -180,7 +180,7 @@ next: [docs/plan.md](docs/plan.md).
 
 ## Sponsor
 
-If the dev kit saves you time, you can support its work on [GitHub Sponsors](https://github.com/sponsors/mazsola739). Thank you! 🦄
+If the dev kit saves you time, you can support its work on [GitHub Sponsors](https://github.com/sponsors/mazsola739): every tier is on my [support page](https://mazsola739.github.io/mazsola739/support/). Thank you! 🦄
 
 ## License
 

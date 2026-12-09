@@ -67,7 +67,7 @@ file to it: pick other work, or work in your own worktree.</pre>
 /plugin install rika-team@rika-ai-devkit</pre>
         <p>Or as a package, for git hooks, CI and other AI tools: <code>bun add -d rika-ai-devkit</code>. The
         commands also come as MCP tools (<code>rika mcp</code>).</p>
-        <p><a href="https://mazsola739.github.io/rika-ai-devkit/" target="_blank" rel="noopener">Website</a> · <a href="https://github.com/mazsola739/rika-ai-devkit" target="_blank" rel="noopener">GitHub</a> · made by <a href="https://mazsola739.github.io/mazsola739/" target="_blank" rel="noopener">Rika</a> · <a href="https://github.com/sponsors/mazsola739" target="_blank" rel="noopener">♥ Sponsor</a> · MIT</p>`,
+        <p><a href="https://mazsola739.github.io/rika-ai-devkit/" target="_blank" rel="noopener">Website</a> · <a href="https://github.com/mazsola739/rika-ai-devkit" target="_blank" rel="noopener">GitHub</a> · made by <a href="https://mazsola739.github.io/mazsola739/" target="_blank" rel="noopener">Rika</a> · <a href="https://mazsola739.github.io/mazsola739/support/" target="_blank" rel="noopener">♥ Sponsor</a> · MIT</p>`,
     },
   ];
 
