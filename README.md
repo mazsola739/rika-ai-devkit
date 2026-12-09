@@ -58,6 +58,7 @@ git config core.hooksPath .githooks
 | `rika.config.json` | the project's settings; the first version is guessed from `package.json` and `Cargo.toml` |
 | `.githooks/pre-commit` | runs the checks before a commit |
 | `.claude/agents/scout.md`, `validator.md` | helper agents, for a project that does not use the plugins |
+| `AGENTS.md` | the same project notes for Codex, Cursor, Copilot, Gemini and other agents; an existing one is left alone |
 | `.claude/settings.json` | gets a session-start hook that prints the project overview (the `rika-context` plugin does the same: use one) |
 
 ## Several agents, one repository (rika-team)

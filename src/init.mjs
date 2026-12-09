@@ -56,6 +56,10 @@ export function init(root) {
   create('.githooks/pre-commit', HOOK);
   // A hook checked out with Windows line endings does not start.
   create('.githooks/.gitattributes', '* text eol=lf\n');
+  // Codex, Cursor, Copilot, Gemini and others read AGENTS.md; Claude Code gets the same from the plugins.
+  if (existsSync(join(root, 'AGENTS.md'))) {
+    done.push(`skipped  AGENTS.md (exists; the kit's part to copy in: ${join(TEMPLATES, 'AGENTS.md')})`);
+  } else create('AGENTS.md', readFileSync(join(TEMPLATES, 'AGENTS.md'), 'utf8'));
   for (const agent of ['scout', 'validator']) {
     create(`.claude/agents/${agent}.md`, readFileSync(join(TEMPLATES, 'agents', `${agent}.md`), 'utf8'));
   }

@@ -440,6 +440,10 @@ describe('init', () => {
     const config = JSON.parse(readFileSync(join(root, 'rika.config.json'), 'utf8'));
     expect(config.checks.map((c) => c.name)).toEqual(['test']);
     expect(existsSync(join(root, '.claude/agents/scout.md'))).toBe(true);
+    expect(readFileSync(join(root, 'AGENTS.md'), 'utf8')).toContain('rika context');
+    writeFileSync(join(root, 'AGENTS.md'), '# mine');
+    expect(init(root)).toContain('skipped  AGENTS.md');
+    expect(readFileSync(join(root, 'AGENTS.md'), 'utf8')).toBe('# mine');
     writeFileSync(join(root, 'rika.config.json'), '{}');
     expect(init(root)).toContain('skipped  rika.config.json');
     expect(readFileSync(join(root, 'rika.config.json'), 'utf8')).toBe('{}');
