@@ -458,3 +458,22 @@ describe('init', () => {
     expect(withContextHook(next)).toBeNull();
   });
 });
+
+describe('the command under Node', () => {
+  const rika = join(import.meta.dirname, '..', 'bin', 'rika.mjs');
+  const node = Bun.which('node');
+  // Without Node there is nothing to try; with Bun in Node's own folder, Bun cannot be hidden.
+  const bunBeside = node && Bun.which('bun', { PATH: dirname(node) });
+
+  test.skipIf(!node)('hands over to Bun', () => {
+    const run = spawnSync(node, [rika], { encoding: 'utf8' });
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain('Usage: rika <command>');
+  });
+
+  test.skipIf(!node || bunBeside)('says how to get Bun when it is missing', () => {
+    const run = spawnSync(node, [rika, 'context'], { encoding: 'utf8', env: { PATH: dirname(node) } });
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain('npm install -g bun');
+  });
+});

@@ -50,7 +50,8 @@ Linux, macOS and Windows.
 
 ### Then
 
-- Publish: the npm package `rika-ai-devkit` (MIT; needs `npm publish` from the owner's account), and a first install of the plugins from GitHub.
+- Published: the npm package `rika-ai-devkit` (MIT) goes out from a version tag through Trusted Publishing; the
+  plugins install from GitHub. Started by Node (`npx`), `rika` hands over to Bun, or says how to get it.
 - Windows: a server started from `rika ui` in a terminal goes down with Ctrl+C there (one console). Started by an
   agent (`rika server ensure`) it runs on. A new process group would fix it, but with it a Bun server's output is lost.
 - Claims of files in other worktrees only show in the overview; a warning at the edit would need a non-blocking
