@@ -41,6 +41,14 @@ and merges (it is disabled while there is uncommitted work or a conflict).
 - **Notes**: the handoff notes agents left.
 - **Worktrees**: each worktree with its port offset.
 
+## Core
+
+The agents at work as glowing AI cores: one per agent in its model's palette, the orchestrator in the middle and
+its subagents around it. Sparks while an agent works, a pulse while it waits for you, a green, red or
+red-to-green glow for each tool result, light packets for messages. The panel on the right picks the style, the
+quality and a palette per model. Its data comes from the `rika-core` plugin; without it the page runs on a
+simulator. Details: [plugins/core](../plugins/core/README.md).
+
 ## Project overview
 
 The `rika context` output: exactly what a new agent session reads first.

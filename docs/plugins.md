@@ -18,6 +18,7 @@ and while any of them is on, `rika` is on the agent's PATH.
 | `rika-team` | several sessions on one repository: file claims, `/rika-team:status`, `/rika-team:work <name>`, the `parallel-work` skill | SessionStart, PreToolUse (edits), SessionEnd |
 | `rika-tasks` | `/rika-tasks:next [id]`: take the next task and start on it; the `tasks` skill | none |
 | `rika-mcp` | the commands as MCP tools (see [MCP](mcp.md)) | none |
+| `rika-core` | records each agent event (no tokens, no prompts) for the Core page of the web page | SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PostToolUseFailure, SubagentStart, SubagentStop, Notification, Stop, SessionEnd |
 
 ## Updates
 

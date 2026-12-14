@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { batches, check, matching } from '../src/check.mjs';
 import { context } from '../src/context.mjs';
+import { family, hookEvents, readEvents, recordEvents, recordHook } from '../src/core.mjs';
 import { init, withContextHook } from '../src/init.mjs';
 import { exportsOf } from '../src/map.mjs';
 import { findRoot } from '../src/config.mjs';
@@ -480,5 +481,42 @@ describe('the command under Node', () => {
     const run = spawnSync(node, [rika, 'context'], { encoding: 'utf8', env: { PATH: dirname(node) } });
     expect(run.status).toBe(1);
     expect(run.stderr).toContain('npm install -g bun');
+  });
+});
+
+describe('core', () => {
+  test('turns hook calls into short events, without commands or prompts', () => {
+    const [start] = hookEvents({ hook_event_name: 'SessionStart', session_id: 'abcdef123456', model: 'claude-opus-5-5' });
+    expect(start).toMatchObject({ e: 'start', a: 's-abcdef12', m: 'opus' });
+    const [tool] = hookEvents({ hook_event_name: 'PreToolUse', session_id: 'abcdef123456', agent_id: 'zz99', tool_name: 'Bash', tool_input: { command: 'bun test --secret' } });
+    expect(tool).toMatchObject({ e: 'tool', a: 'a-zz99', p: 's-abcdef12', k: 'Bash', ph: 'pre', l: 'bun test' });
+    expect(JSON.stringify(tool)).not.toContain('secret');
+    const [failed] = hookEvents({ hook_event_name: 'PostToolUseFailure', session_id: 'abcdef123456', tool_name: 'Bash', tool_input: { command: 'bun test --secret' } });
+    expect(failed).toMatchObject({ ok: 0, sig: tool.sig });
+    const sub = hookEvents({ hook_event_name: 'SubagentStart', session_id: 'abcdef123456', agent_id: 'zz99', agent_type: 'Explore' });
+    expect(sub.map((e) => e.e)).toEqual(['start', 'msg']);
+    expect(family('claude-haiku-5-5')).toBe('haiku');
+    expect(hookEvents({ hook_event_name: 'Whatever' })).toEqual([]);
+  });
+
+  test('records and reads events in order, and serves them to the page', async () => {
+    const root = project({});
+    expect(recordHook(root, { hook_event_name: 'SessionStart', session_id: 's1', model: 'sonnet' })).toBe(0);
+    recordEvents(root, [{ e: 'tool', a: 's-s1', k: 'Read', ph: 'pre' }, { e: 'bogus', a: 'x' }]);
+    const all = readEvents(root);
+    expect(all.head).toBe(2);
+    expect(all.events.map((e) => e.s)).toEqual([1, 2]);
+    expect(readEvents(root, 1).events.map((e) => e.e)).toEqual(['tool']);
+    const ui = createUi(root, { port: 0 });
+    try {
+      const data = await fetch(`${ui.url}/core/events?after=1`).then((r) => r.json());
+      expect(data.events).toHaveLength(1);
+      expect(data.res.mem).toBeGreaterThan(0);
+      const ingest = await fetch(`${ui.url}/core/ingest`, { method: 'POST', headers: { 'x-rika': '1' }, body: '{"e":"idle","a":"s-s1"}' });
+      expect(await ingest.json()).toEqual({ recorded: 1 });
+      expect((await fetch(`${ui.url}/core/ingest`, { method: 'POST', body: '{}' })).status).toBe(403);
+    } finally {
+      ui.close();
+    }
   });
 });

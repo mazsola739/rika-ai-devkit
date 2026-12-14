@@ -21,7 +21,7 @@
     "rika": "bin/rika.mjs",
     "rika-ai-devkit": "bin/rika.mjs"
   },
-  "files": ["bin/rika.mjs", "src/", "templates/", "docs/", "README.md", "LICENSE"],
+  "files": ["bin/rika.mjs", "src/", "templates/", "docs/", "plugins/core/build/", "README.md", "LICENSE"],
   "scripts": {
     "test": "bun test"
   },

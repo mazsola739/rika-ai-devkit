@@ -1,0 +1,17 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Core · dev</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>html,body{margin:0;height:100%;background:#05080f}#core{position:fixed;inset:0}</style>
+</head>
+<body>
+<div id="core"></div>
+<script type="module">
+  import { mount } from './src/main.svelte.js';
+  // No rika ui behind the dev server: an endpoint that answers 404 falls back to the simulator.
+  window.core = mount(document.getElementById('core'), { endpoint: new URLSearchParams(location.search).get('endpoint') });
+</script>
+</body>
+</html>

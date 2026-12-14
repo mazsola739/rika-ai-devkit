@@ -3,12 +3,14 @@
 //   team-start     registers the session, so the others see it
 //   pre-edit       claims the file an agent is about to edit; exit 2 stops the edit when another session has it
 //   session-end    drops the session and its claims
+//   core           records the event for the Core page (never fails)
 //   stop           runs the checks on the changed files before the agent finishes; exit 2 sends it back to fix them
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { findRoot, loadConfig } from './config.mjs';
 import { context } from './context.mjs';
+import { recordHook } from './core.mjs';
 import { mainRoot } from './state.mjs';
 import { claim, sessionEnd, sessionStart } from './team.mjs';
 
@@ -32,6 +34,7 @@ export function hook(event, data = input()) {
     console.log(context(root, { session }));
     return 0;
   }
+  if (event === 'core') return recordHook(root, data);
   if (event === 'team-start') {
     sessionStart(root, session);
     return 0;

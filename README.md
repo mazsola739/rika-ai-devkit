@@ -42,6 +42,7 @@ Every plugin can be installed, turned on and off alone (`/plugin`, or `enabledPl
 | `rika-team` | several agent sessions on one repository: claims, worktrees, own ports, shared servers (below) |
 | `rika-tasks` | the task board: `rika task`, `/rika-tasks:next`, and on the web page |
 | `rika-mcp` | the rika commands as MCP tools, for agents that prefer tools to the shell |
+| `rika-core` | records what every agent and subagent does (no tokens) for the **Core** page: the agents as glowing AI cores |
 
 While a plugin is on, `rika` is on the agent's PATH. A project can recommend the plugins to everyone who opens it, in
 its `.claude/settings.json`:
@@ -131,6 +132,8 @@ It listens on 127.0.0.1 only and answers only its own page.
 - **Agents**: the other live sessions, notes, worktrees, conflicts, and files edited in more than one worktree.
 - **Notify me**: desktop notifications while the tab is in the background: a check or the tests fail, a server
   stops, a merge ends, a task is done.
+- **Core**: the agents as glowing AI cores in their model's colours: sparks while working, a pulse while waiting,
+  green / red / fixed glows for tool results, light packets for messages ([plugins/core](https://github.com/mazsola739/rika-ai-devkit/tree/main/plugins/core)).
 - **Overview**: the `context` output, what an agent sees at session start.
 
 ## MCP
