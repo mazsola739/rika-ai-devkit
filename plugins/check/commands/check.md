@@ -3,7 +3,7 @@ description: Run the project's checks (rika.config.json) on the changed files, o
 argument-hint: [all | <check name>]
 ---
 
-Run the project's checks with the Bash tool (if `rika` is not found, use `bun "${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs"` in its place):
+Run the project's checks with the Bash tool (if `rika` is not found, use `node "${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs"` in its place):
 
 - no argument: `rika check --changed` (the files changed since the last commit)
 - `all`: `rika check --all`

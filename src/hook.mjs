@@ -50,8 +50,12 @@ export function hook(event, data = input()) {
     // Exclusive files hold across worktrees, so the main worktree's list counts too: a worktree may have an older config.
     const main = mainRoot(root);
     const exclusive = [...new Set([...(team.exclusive ?? []), ...(main ? (loadConfig(main).team?.exclusive ?? []) : [])])];
-    const why = claim(root, session, file, { mode: team.claims ?? 'block', exclusive });
-    if (!why) return 0;
+    let note;
+    const why = claim(root, session, file, { mode: team.claims ?? 'block', exclusive, warn: (text) => (note = text) });
+    if (!why) {
+      if (note) console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: note } }));
+      return 0;
+    }
     console.error(why);
     return 2;
   }

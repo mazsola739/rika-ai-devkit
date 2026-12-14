@@ -1,3 +1,4 @@
 #!/bin/sh
-# rika on the PATH (a plugin's bin/ folder is on the Bash PATH while the plugin is on).
+# rika on the PATH (a plugin's bin/ folder is on the Bash PATH while the plugin is on). Node, or else Bun.
+if command -v node >/dev/null 2>&1; then exec node "$(dirname "$0")/rika.mjs" "$@"; fi
 exec bun "$(dirname "$0")/rika.mjs" "$@"

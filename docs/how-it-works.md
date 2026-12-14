@@ -2,7 +2,8 @@
 
 ## One command, plain files
 
-Everything is `bin/rika.mjs` and one file per command in `src/`. It runs on Bun and calls git. There are no
+Everything is `bin/rika.mjs` and one file per command in `src/`. It runs on Bun or Node and calls git (started by Node where Bun is installed, it hands over to Bun;
+`RIKA_RUNTIME=node` keeps it on Node). There are no
 dependencies and no daemon: each command reads the state, does its work, and exits. The web page is the only
 long-running process, and only while you keep it open.
 
@@ -68,7 +69,7 @@ checks with `"cache": false` always run.
 
 ## The web page
 
-`rika ui` is a `Bun.serve` on 127.0.0.1. It answers only when the `Host` header is its own address (against DNS
+`rika ui` is a small HTTP server on 127.0.0.1. It answers only when the `Host` header is its own address (against DNS
 rebinding), and every POST needs an `x-rika: 1` header, which a page of another site cannot send without the
 browser asking first (against cross-site requests). Jobs (checks, tests, merges) run as child processes of the
 page; servers run detached, so they outlive it.

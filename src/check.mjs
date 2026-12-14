@@ -7,6 +7,7 @@ import { delimiter, dirname, join, relative } from 'node:path';
 import { statSync } from 'node:fs';
 import { CONFIG_FILE, git, loadConfig } from './config.mjs';
 import { recordRepo } from './core.mjs';
+import { globToRegExp, hash } from './platform.mjs';
 import { readState, updateState } from './state.mjs';
 
 const TAIL_LINES = 40;
@@ -17,8 +18,8 @@ const FAILURE = /error TS\d+|\berror\b|FAILED|panicked|✖|×/i;
 const list = (root, args) => git(root, [...args, '-z']).split('\0').filter(Boolean);
 
 export function matching(files, globs) {
-  const patterns = [globs ?? '**/*'].flat().map((glob) => new Bun.Glob(glob));
-  return files.filter((file) => patterns.some((pattern) => pattern.match(file)));
+  const patterns = [globs ?? '**/*'].flat().map(globToRegExp);
+  return files.filter((file) => patterns.some((pattern) => pattern.test(file)));
 }
 
 export function batches(files, max = MAX_FILES_LENGTH) {
@@ -35,9 +36,13 @@ export function batches(files, max = MAX_FILES_LENGTH) {
   return out;
 }
 
-/** The project's local binaries and the running bun come first on the PATH. */
+/**
+ * The project's local binaries and the running Node or Bun come first on the PATH. Git's variables of a running hook
+ * are left out: with them, a test that makes a repository of its own would write into this one.
+ */
 export function environment(root) {
   const env = { ...process.env };
+  for (const name of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_PREFIX']) delete env[name];
   const key = Object.keys(env).find((name) => name.toUpperCase() === 'PATH') ?? 'PATH';
   env[key] = [join(root, 'node_modules', '.bin'), dirname(process.execPath), env[key]].join(delimiter);
   return env;
@@ -57,13 +62,13 @@ function fingerprint(root) {
       return `${file}:gone`;
     }
   });
-  return Bun.hash(parts.join('\n')).toString(36);
+  return hash(parts.join('\n'));
 }
 
 const CACHE_SIZE = 300;
 
 function run(label, command, cwd, env, cache, root) {
-  const key = cache && Bun.hash(`${command}\0${cwd}\0${cache.print()}`).toString(36);
+  const key = cache && hash(`${command}\0${cwd}\0${cache.print()}`);
   if (key && readState(cache.root, 'check-cache', {})[key]) {
     console.log(`${label}: ok (cached: passed on these same files)`);
     return true;

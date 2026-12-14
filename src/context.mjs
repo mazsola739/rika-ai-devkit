@@ -2,6 +2,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { git, loadConfig, readJson } from './config.mjs';
+import { scan } from './platform.mjs';
+import { packageManager, rikaCommand } from './runner.mjs';
 import { taskSummary } from './tasks.mjs';
 import { teamSummary } from './team.mjs';
 
@@ -13,11 +15,7 @@ const read = (path) => (existsSync(path) ? readFileSync(path, 'utf8') : '');
 
 function workspaces(root, pkg) {
   const globs = Array.isArray(pkg?.workspaces) ? pkg.workspaces : (pkg?.workspaces?.packages ?? []);
-  return globs.flatMap((glob) =>
-    [...new Bun.Glob(`${glob}/package.json`).scanSync({ cwd: root })].map((path) =>
-      path.replaceAll('\\', '/').replace(/package\.json$/, ''),
-    ),
-  );
+  return globs.flatMap((glob) => scan(root, `${glob}/package.json`).map((path) => path.replace(/package\.json$/, '')));
 }
 
 /** The table rows of docs/README.md that start with a link; without such an index, the pages' names. */
@@ -66,7 +64,7 @@ export function context(root, { session } = {}) {
   const scripts = Object.keys(pkg?.scripts ?? {});
   if (commands.length) out.push('## Commands', ...commands.map(([name, cmd]) => `- ${name}: \`${cmd}\``));
   else if (scripts.length) out.push(`Scripts (package.json): ${scripts.join(', ')}`);
-  out.push('`rika map <folder>` (`bun run rika map` without the plugins) lists each file with its exports; cheaper than opening them.');
+  out.push(`\`rika map <folder>\` (\`${rikaCommand(packageManager(root))} map\` without the plugins) lists each file with its exports; cheaper than opening them.`);
 
   const index = docsIndex(docs, pages);
   if (index.length) {

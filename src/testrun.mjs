@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { environment } from './check.mjs';
 import { loadConfig, readJson } from './config.mjs';
 import { recordRepo } from './core.mjs';
+import { packageManager, runScript } from './runner.mjs';
 import { readState, writeState } from './state.mjs';
 
 const OUTPUT_LIMIT = 60_000;
@@ -18,7 +19,7 @@ export function testCommand(root) {
   const config = loadConfig(root);
   if (config.test?.run) return { run: config.test.run, cwd: config.test.cwd };
   if (config.commands.test) return { run: config.commands.test };
-  if (readJson(join(root, 'package.json'))?.scripts?.test) return { run: 'bun run test' };
+  if (readJson(join(root, 'package.json'))?.scripts?.test) return { run: runScript(packageManager(root), 'test') };
   return null;
 }
 
@@ -61,6 +62,40 @@ export function parseFailures(output) {
   return failures;
 }
 
+const STATUS = {
+  pass: 'passed', passed: 'passed', ok: 'passed', '✓': 'passed', '✔': 'passed',
+  fail: 'failed', failed: 'failed', '✕': 'failed', '×': 'failed', '✗': 'failed',
+  skip: 'skipped', todo: 'skipped', skipped: 'skipped', ignored: 'skipped', '○': 'skipped', '↓': 'skipped',
+};
+
+/**
+ * Every test the output names, grouped by its file or module; the groups with failures come first. A runner that
+ * names only its failures (pytest or go test without -v) gives only those.
+ */
+export function parseResults(output) {
+  const groups = new Map();
+  const add = (group, name, word) => {
+    const status = STATUS[word.toLowerCase()];
+    if (!groups.has(group)) groups.set(group, { name: group, passed: 0, failed: 0, skipped: 0, tests: [] });
+    const found = groups.get(group);
+    found[status]++;
+    found.tests.push({ name, status });
+  };
+  let file = 'tests';
+  for (const line of output.replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/)) {
+    let m = line.match(/^(\S.*\.[cm]?[jt]sx?):$/) ?? line.match(/^\s*(?:PASS|FAIL)\s+(\S+\.[cm]?[jt]sx?)/);
+    if (m) file = m[1].replaceAll('\\', '/');
+    else if ((m = line.match(/^\((pass|fail|skip|todo)\) (.+?)(?: \[[\d.]+m?s\])?$/))) add(file, m[2], m[1]);
+    else if ((m = line.match(/^test (\S+) \.\.\. (ok|FAILED|ignored)/))) {
+      const path = m[1].split('::');
+      add(path.slice(0, -1).join('::') || 'tests', path.at(-1), m[2]);
+    } else if ((m = line.match(/^(\S+\.py)::(\S+) (PASSED|FAILED|SKIPPED)/))) add(m[1], m[2], m[3]);
+    else if ((m = line.match(/^\s*--- (PASS|FAIL|SKIP): (\S+)/))) add('go test', m[2], m[1]);
+    else if ((m = line.match(/^\s*(✓|✔|✕|×|✗|○|↓)\s+(.+?)(?:\s+\(?\d+\s?m?s\)?)?$/)) && !/\(\d+ tests?\b/.test(m[2])) add(file, m[2], m[1]);
+  }
+  return [...groups.values()].sort((a, b) => Number(b.failed > 0) - Number(a.failed > 0) || a.name.localeCompare(b.name));
+}
+
 /** A failure known only by its file gets the line where the test's name stands in that file. */
 function lineOf(base, failure) {
   if (!failure.at || /:\d+$/.test(failure.at)) return failure.at;
@@ -85,9 +120,12 @@ export function runTests(root) {
   const command = testCommand(root);
   if (!command) throw new Error('no test command: add "test": { "run": "..." } or commands.test to rika.config.json');
   const start = Date.now();
+  const env = environment(root);
+  // Inside an agent bun test hides the passing tests; the page lists them.
+  for (const name of ['CLAUDECODE', 'AGENT', 'REPL_ID']) delete env[name];
   const result = spawnSync(command.run, {
     cwd: join(root, command.cwd ?? '.'),
-    env: environment(root),
+    env,
     shell: true,
     encoding: 'utf8',
     maxBuffer: 1 << 28,
@@ -102,6 +140,7 @@ export function runTests(root) {
     code: result.status ?? 1,
     ...counts(output),
     failures,
+    groups: parseResults(output),
     output: output.slice(-OUTPUT_LIMIT),
   };
   writeState(root, 'tests', run);

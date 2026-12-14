@@ -3,5 +3,5 @@ description: The live agent sessions on this repository, their branches and the 
 ---
 
 Run `rika team` and `rika work list` with the Bash tool (if `rika` is not found, use
-`bun "${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs"` in its place). Summarize for the user: who works where, which files are
+`node "${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs"` in its place). Summarize for the user: who works where, which files are
 claimed, and any file edited in more than one worktree.

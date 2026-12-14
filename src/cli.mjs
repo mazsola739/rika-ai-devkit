@@ -1,5 +1,5 @@
 // The command line of the kit: the help, and each command handed to its file. bin/rika.mjs loads
-// it under Bun.
+// it.
 import { check } from './check.mjs';
 import { findRoot } from './config.mjs';
 import { context } from './context.mjs';
@@ -54,7 +54,7 @@ try {
     const only = at >= 0 ? args[at + 1] : undefined;
     const ok = check(root, { all: args.includes('--all'), changed: args.includes('--changed'), only, cache: !args.includes('--no-cache') });
     process.exit(ok ? 0 : 1);
-  } else if (command === 'ui') ui(root, args);
+  } else if (command === 'ui') await ui(root, args);
   else if (command === 'server') console.log(await serverCli(root, args));
   else if (command === 'work' && args[0] === 'start') console.log(workStart(root, args[1]));
   else if (command === 'work' && ['merge', 'conflicts'].includes(args[0])) {

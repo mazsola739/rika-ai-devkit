@@ -38,8 +38,8 @@ To recommend the plugins to everyone who opens the project, add this to its `.cl
 ## 2. As a package
 
 ```
-bun add -d rika-ai-devkit
-bun run rika init
+npm install -D rika-ai-devkit   # or: bun add -d, pnpm add -D, yarn add -D
+npx rika init                    # or: bun run rika, pnpm exec rika, yarn rika
 git config core.hooksPath .githooks
 ```
 

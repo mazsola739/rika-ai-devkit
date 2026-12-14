@@ -1,0 +1,3 @@
+#!/bin/sh
+# Checks for the staged files (rika.config.json). The kit runs its own source.
+exec node bin/rika.mjs check

@@ -10,7 +10,8 @@
 
 AI-friendly developer tools, built once and shared between projects: a short project overview for agents, the
 project's checks, a local web page, and several AI agents working side by side on one repository. Needs
-[Bun](https://bun.sh) 1.4 and git; the project itself can be any stack, since the checks are plain commands.
+[Node](https://nodejs.org) 20.11 or newer (or [Bun](https://bun.sh)) and git; the project itself can be any stack, since
+the checks are plain commands.
 
 Website, with a clickable demo of the web page and a guided tour: <https://mazsola739.github.io/rika-ai-devkit/>
 (the source is in [site/](https://github.com/mazsola739/rika-ai-devkit/tree/main/site); `bun site/build.mjs` rebuilds the demo).
@@ -21,6 +22,8 @@ On npm as [`rika-ai-devkit`](https://www.npmjs.com/package/rika-ai-devkit); the 
 [MCP](https://github.com/mazsola739/rika-ai-devkit/blob/main/docs/mcp.md), [how it works](https://github.com/mazsola739/rika-ai-devkit/blob/main/docs/how-it-works.md), [troubleshooting](https://github.com/mazsola739/rika-ai-devkit/blob/main/docs/troubleshooting.md).
 
 Have an idea or found a bug? [Say so](https://github.com/mazsola739/rika-ai-devkit#ideas-and-feedback).
+
+[![The web page: servers, checks, tasks and the agents at work](https://raw.githubusercontent.com/mazsola739/rika-ai-devkit/main/site/screenshot.png)](https://mazsola739.github.io/rika-ai-devkit/demo.html)
 
 ## As Claude Code plugins
 
@@ -56,10 +59,13 @@ its `.claude/settings.json`:
 ## As a package (git hooks, CI, without Claude)
 
 ```
-bun add -d rika-ai-devkit
-bun run rika init
+npm install -D rika-ai-devkit
+npx rika init
 git config core.hooksPath .githooks
 ```
+
+With Bun, pnpm or Yarn it works the same way: `init` writes the hook and the commands for the package manager the
+project uses.
 
 `init` creates only what is missing:
 

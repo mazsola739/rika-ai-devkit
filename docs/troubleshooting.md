@@ -12,7 +12,7 @@ Each line is `ok`, `warn` (works, worth a look) or `FAIL` (fix it).
 
 With the plugins, `rika` is on the PATH only while at least one rika plugin is on; start a new session after turning
 one on. Without the plugins, use `bun run rika` in a project that has the package. The plugins' skills tell the
-agent to fall back to `bun "${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs"`.
+agent to fall back to `node "${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs"`. The plugins need `node` on the PATH.
 
 ## An edit is stopped: "is being edited by another agent session"
 

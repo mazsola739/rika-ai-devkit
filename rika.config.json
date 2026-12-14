@@ -1,0 +1,10 @@
+{
+  "name": "Rika AI Dev Kit",
+  "commands": { "test": "bun test", "site": "bun site/build.mjs" },
+  "skip": [],
+  "checks": [
+    { "name": "test", "files": "{bin,src,test,plugins,templates,.claude-plugin}/**", "run": "bun test" },
+    { "name": "site", "files": ["site/**", "src/ui.html"], "run": "bun site/build.mjs" }
+  ],
+  "test": { "run": "bun test" }
+}
