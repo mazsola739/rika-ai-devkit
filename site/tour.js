@@ -19,6 +19,20 @@
         on the checks and read the output console at the bottom.</p>`,
     },
     {
+      page: 'dashboard',
+      title: 'No request gets lost',
+      html: `<p>Ask for something in the middle of other work and it lands in <b>Your requests</b>. Before the agent
+        finishes, it is told what is still open (the <code>rika-todo</code> plugin).</p><p><b>Try:</b> press
+        <b>Done</b> on one.</p>`,
+    },
+    {
+      page: 'dashboard',
+      title: 'Try it on your phone',
+      html: `<p><code>rika-tunnel</code> gives the running project a public address, so it can be tried on a phone or
+        shown to someone without publishing it anywhere. Here it is <i>tunnel-4242</i> under Servers, with a made-up
+        address.</p>`,
+    },
+    {
       page: 'tasks',
       title: 'One board for people and agents',
       html: `<p>An agent takes work with <code>rika task take --as answer</code>: the free task of the highest
@@ -49,6 +63,7 @@ file to it: pick other work, or work in your own worktree.</pre>
       title: 'Only what failed',
       html: `<p><code>rika test</code> runs the tests and keeps only the failures, each with its place and reason:
         an agent reads ten lines instead of a thousand. It knows bun, Jest, Vitest, Go, cargo and pytest.</p>
+        <p>Below, <b>All tests</b> lists every test by file or module.</p>
         <p><b>Try:</b> open the failure, then <b>Run tests</b> twice: six by nine is 54 the first time; the second
         run passes, as if the question agent switched to base 13.</p>`,
     },

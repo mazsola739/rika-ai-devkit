@@ -6,6 +6,7 @@ import { scan } from './platform.mjs';
 import { packageManager, rikaCommand } from './runner.mjs';
 import { taskSummary } from './tasks.mjs';
 import { teamSummary } from './team.mjs';
+import { lines, openTodos } from './todo.mjs';
 
 /** Pages longer than this list their sections with line numbers. */
 const BIG_PAGE = 6000;
@@ -81,6 +82,8 @@ export function context(root, { session } = {}) {
     const team = teamSummary(root, session);
     if (team) out.push(team);
   }
+  const requests = openTodos(root);
+  if (requests.length) out.push('## Open requests of the user (`rika todo`)', ...lines(requests).map((line) => `- ${line}`));
   const tasks = taskSummary(root);
   if (tasks) out.push(tasks);
   return out.join('\n');

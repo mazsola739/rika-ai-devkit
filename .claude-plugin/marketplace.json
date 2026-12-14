@@ -1,6 +1,8 @@
 {
   "name": "rika-ai-devkit",
-  "owner": { "name": "mazsola739" },
+  "owner": {
+    "name": "mazsola739"
+  },
   "description": "AI-friendly developer tools: project overview, checks, a web page, and several agents working side by side on one repository. Each plugin can be turned on or off alone.",
   "plugins": [
     {
@@ -9,14 +11,25 @@
       "source": "./",
       "strict": false,
       "category": "productivity",
-      "commands": ["./plugins/context/commands/"],
-      "agents": ["./plugins/context/agents/scout.md"],
-      "skills": ["./plugins/context/skills/"],
+      "commands": [
+        "./plugins/context/commands/"
+      ],
+      "agents": [
+        "./plugins/context/agents/scout.md"
+      ],
+      "skills": [
+        "./plugins/context/skills/"
+      ],
       "hooks": {
         "SessionStart": [
           {
             "matcher": "startup|resume|clear|compact",
-            "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook session-start" }]
+            "hooks": [
+              {
+                "type": "command",
+                "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook session-start"
+              }
+            ]
           }
         ]
       }
@@ -27,8 +40,12 @@
       "source": "./",
       "strict": false,
       "category": "development",
-      "commands": ["./plugins/check/commands/"],
-      "agents": ["./plugins/check/agents/validator.md"]
+      "commands": [
+        "./plugins/check/commands/"
+      ],
+      "agents": [
+        "./plugins/check/agents/validator.md"
+      ]
     },
     {
       "name": "rika-stop-check",
@@ -39,7 +56,13 @@
       "hooks": {
         "Stop": [
           {
-            "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook stop", "timeout": 600 }]
+            "hooks": [
+              {
+                "type": "command",
+                "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook stop",
+                "timeout": 600
+              }
+            ]
           }
         ]
       }
@@ -50,7 +73,9 @@
       "source": "./",
       "strict": false,
       "category": "development",
-      "commands": ["./plugins/ui/commands/"]
+      "commands": [
+        "./plugins/ui/commands/"
+      ]
     },
     {
       "name": "rika-team",
@@ -58,23 +83,42 @@
       "source": "./",
       "strict": false,
       "category": "productivity",
-      "commands": ["./plugins/team/commands/"],
-      "skills": ["./plugins/team/skills/"],
+      "commands": [
+        "./plugins/team/commands/"
+      ],
+      "skills": [
+        "./plugins/team/skills/"
+      ],
       "hooks": {
         "SessionStart": [
           {
-            "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook team-start" }]
+            "hooks": [
+              {
+                "type": "command",
+                "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook team-start"
+              }
+            ]
           }
         ],
         "PreToolUse": [
           {
             "matcher": "Edit|Write|MultiEdit|NotebookEdit",
-            "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook pre-edit" }]
+            "hooks": [
+              {
+                "type": "command",
+                "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook pre-edit"
+              }
+            ]
           }
         ],
         "SessionEnd": [
           {
-            "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook session-end" }]
+            "hooks": [
+              {
+                "type": "command",
+                "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook session-end"
+              }
+            ]
           }
         ]
       }
@@ -86,7 +130,13 @@
       "strict": false,
       "category": "development",
       "mcpServers": {
-        "rika": { "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs", "mcp"] }
+        "rika": {
+          "command": "node",
+          "args": [
+            "${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs",
+            "mcp"
+          ]
+        }
       }
     },
     {
@@ -95,8 +145,54 @@
       "source": "./",
       "strict": false,
       "category": "productivity",
-      "commands": ["./plugins/tasks/commands/"],
-      "skills": ["./plugins/tasks/skills/"]
+      "commands": [
+        "./plugins/tasks/commands/"
+      ],
+      "skills": [
+        "./plugins/tasks/skills/"
+      ]
+    },
+    {
+      "name": "rika-todo",
+      "description": "The requests notepad: every message is kept word for word, each request is noted, and what is still open is named before the agent finishes. Stays on your machine.",
+      "source": "./",
+      "strict": false,
+      "category": "productivity",
+      "commands": [
+        "./plugins/todo/commands/"
+      ],
+      "hooks": {
+        "UserPromptSubmit": [
+          {
+            "hooks": [
+              {
+                "type": "command",
+                "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook prompt"
+              }
+            ]
+          }
+        ],
+        "Stop": [
+          {
+            "hooks": [
+              {
+                "type": "command",
+                "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook todo-stop"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "rika-tunnel",
+      "description": "/rika-tunnel:start gives the project running on your machine a public https address, to try it on a phone or show it to someone. Needs cloudflared.",
+      "source": "./",
+      "strict": false,
+      "category": "development",
+      "commands": [
+        "./plugins/tunnel/commands/"
+      ]
     }
   ]
 }

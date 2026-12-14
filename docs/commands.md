@@ -26,6 +26,16 @@ Output is short on purpose: an agent reads it. A failing command exits with a no
 `rika test` reads the failures of bun test, Jest, Vitest, Go, cargo and pytest. If it finds no test names, it
 prints the end of the output instead.
 
+## Requests and tunnels
+
+| Command | What it does |
+|---|---|
+| `rika todo` | the open requests |
+| `rika todo add "<request>"`, `done <n>`, `drop <n>` | note, close or give up one |
+| `rika todo said [n]` | your last messages word for word (kept while the `rika-todo` plugin is on) |
+| `rika tunnel [port]` | a public address for what listens on the port (without one: a running server of the config) |
+| `rika tunnel stop [port]` | close it, or every tunnel |
+
 ## Servers
 
 | Command | What it does |

@@ -85,8 +85,14 @@ const id = (root, name) => `${pathKey(root)}::${name}`;
 const logFile = (root, name) =>
   join(stateDir(root), 'logs', `${id(root, name).replace(/[^a-z0-9.-]+/gi, '_').slice(-120)}.log`);
 
+/** The tunnels opened with `rika tunnel` in this worktree. */
+export const tunnelsOf = (root) => Object.values(readState(root, 'tunnels', {})[pathKey(root)] ?? {});
+
+/** The servers of rika.config.json and the open tunnels. */
+export const allServers = (root) => [...loadConfig(root).servers, ...tunnelsOf(root)];
+
 function find(root, name) {
-  const item = loadConfig(root).servers.find((server) => server.name === name);
+  const item = allServers(root).find((server) => server.name === name);
   if (!item) throw new Error(`no server named "${name}" in ${CONFIG_FILE}`);
   if (!item.run) throw new Error(`the server "${name}" needs a "run"`);
   return item;
@@ -111,7 +117,7 @@ export async function serverStatus(root, item) {
 }
 
 export const serverList = (root) =>
-  Promise.all(loadConfig(root).servers.filter((item) => item.name && item.run).map((item) => serverStatus(root, item)));
+  Promise.all(allServers(root).filter((item) => item.name && item.run).map((item) => serverStatus(root, item)));
 
 export function startServer(root, name) {
   const item = find(root, name);

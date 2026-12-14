@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { batches, check, matching } from '../src/check.mjs';
@@ -19,7 +19,9 @@ import { claim, sessionEnd, sessionStart, teamCli, teamSummary } from '../src/te
 import { createUi } from '../src/ui.mjs';
 import { portOffset, workDone, workList, workStart } from '../src/work.mjs';
 import { globToRegExp } from '../src/platform.mjs';
-import { publicLinks } from '../src/servers.mjs';
+import { allServers, publicLinks } from '../src/servers.mjs';
+import { todoCli } from '../src/todo.mjs';
+import { tunnelCli } from '../src/tunnel.mjs';
 import { packageManager } from '../src/runner.mjs';
 import { parseResults } from '../src/testrun.mjs';
 import { loadConfig } from '../src/config.mjs';
@@ -521,6 +523,47 @@ describe('under Node', () => {
     for (const glob of globs)
       for (const path of paths) expect([glob, path, globToRegExp(glob).test(path)]).toEqual([glob, path, new Bun.Glob(glob).match(path)]);
   });
+});
+
+describe('requests notepad and tunnel', () => {
+  test('a request stays until it is closed, and is named once before the agent finishes', () => {
+    const root = project({});
+    const rika = join(import.meta.dirname, '..', 'bin', 'rika.mjs');
+    const hook = (event, data) => spawnSync(process.execPath, [rika, 'hook', event], { cwd: root, encoding: 'utf8', input: JSON.stringify(data) });
+    expect(hook('prompt', { prompt: 'make the page blue' }).stdout).toContain('rika todo add');
+    hook('prompt', { prompt: '<task-notification>done</task-notification>' });
+    expect(todoCli(root, ['said'])).toContain('make the page blue');
+    expect(todoCli(root, ['said'])).not.toContain('task-notification');
+    todoCli(root, ['add', 'page', 'blue']);
+    expect(context(root)).toContain('- #1 page blue');
+    const stop = hook('todo-stop', {});
+    expect([stop.status, stop.stderr.includes('#1 page blue')]).toEqual([2, true]);
+    expect(hook('todo-stop', {}).status).toBe(0);
+    expect(todoCli(root, ['done', '1'])).toBe('done #1 page blue');
+    expect(todoCli(root, [])).toBe('No open requests.');
+  });
+
+  test('opens a tunnel for what runs, and closes it', async () => {
+    // A stand-in for cloudflared, found first on the PATH.
+    const address = "console.log('https://made-up-words.trycloudflare.com'); setTimeout(() => {}, 60000);";
+    const root = project({
+      'fake.js': address,
+      'node_modules/.bin/cloudflared.cmd': '@node "%~dp0..\\..\\fake.js"\r\n',
+      'node_modules/.bin/cloudflared': '#!/bin/sh\nexec node "$(dirname "$0")/../../fake.js"\n',
+    });
+    chmodSync(join(root, 'node_modules/.bin/cloudflared'), 0o755);
+    const listener = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response() });
+    try {
+      expect(await tunnelCli(root, [String(listener.port)])).toContain('https://made-up-words.trycloudflare.com');
+      expect(allServers(root).map((s) => s.name)).toEqual([`tunnel-${listener.port}`]);
+      expect(await tunnelCli(root, ['stop'])).toContain('stopped');
+      expect(allServers(root)).toEqual([]);
+    } finally {
+      await tunnelCli(root, ['stop']);
+      listener.stop(true);
+    }
+    await expect(tunnelCli(root, ['1'])).rejects.toThrow('nothing is listening on port 1');
+  }, 30000);
 });
 
 describe('tunnel, test groups, worktree warning', () => {

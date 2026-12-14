@@ -14,6 +14,8 @@ import { testCli } from './testrun.mjs';
 import { serverCli } from './servers.mjs';
 import { taskCli } from './tasks.mjs';
 import { teamCli } from './team.mjs';
+import { todoCli } from './todo.mjs';
+import { tunnelCli } from './tunnel.mjs';
 import { ui } from './ui.mjs';
 import { workDone, workList, workStart } from './work.mjs';
 
@@ -35,6 +37,8 @@ const HELP = `Usage: rika <command>
   work merge <name>       merge a worktree's branch when its checks pass and nothing conflicts
   team [status]           live agent sessions and the files they claimed
   team release <path>...  free a file a gone session claimed
+  todo [add "<request>" | done <n> | drop <n> | said]  the requests notepad
+  tunnel [port] | tunnel stop [port]  a public https address for the project running on this machine
   note "<text>" [--task ID]  a handoff note for the next agent session; note list shows them
   task ...                the task board (rika task --help)
   doctor                  is everything set up: bun, git, the config, the hooks
@@ -63,6 +67,8 @@ try {
   }
   else if (command === 'work' && args[0] === 'done') console.log(workDone(root, args[1] ?? ''));
   else if (command === 'work') console.log(workList(root));
+  else if (command === 'todo') console.log(todoCli(root, args));
+  else if (command === 'tunnel') console.log(await tunnelCli(root, args));
   else if (command === 'team') console.log(teamCli(root, args));
   else if (command === 'task') console.log(taskCli(root, args));
   else if (command === 'hook') process.exit(hook(args[0]));

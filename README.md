@@ -45,6 +45,8 @@ Every plugin can be installed, turned on and off alone (`/plugin`, or `enabledPl
 | `rika-team` | several agent sessions on one repository: claims, worktrees, own ports, shared servers (below) |
 | `rika-tasks` | the task board: `rika task`, `/rika-tasks:next`, and on the web page |
 | `rika-mcp` | the rika commands as MCP tools, for agents that prefer tools to the shell |
+| `rika-todo` | the requests notepad: what you ask is noted as you say it, and what is still open is named before the agent finishes; kept on your machine |
+| `rika-tunnel` | `/rika-tunnel:start` gives the running project a public `https` address, to try it on a phone (needs cloudflared) |
 
 While a plugin is on, `rika` is on the agent's PATH. A project can recommend the plugins to everyone who opens it, in
 its `.claude/settings.json`:
@@ -121,6 +123,8 @@ The shared state lives in the git common folder (`.git/rika/`), so every worktre
 | `rika task …` | the task board (`rika task --help`) |
 | `rika test`, `test --failed` | run the tests and print only the failures with place and reason / show the last run again |
 | `rika note "<text>"`, `note` | leave a handoff note / list the notes |
+| `rika todo`, `todo add`, `done`, `drop`, `said` | the requests notepad; `said` shows your messages word for word |
+| `rika tunnel [port]`, `tunnel stop` | a public address for the project running on this machine |
 | `rika doctor` | is everything set up: bun, git, config, hooks, tests |
 | `rika mcp` | an MCP server (stdio) with the commands as tools |
 

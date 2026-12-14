@@ -219,6 +219,7 @@
   .ac .done span { color:var(--text-3); text-decoration:line-through; }
 
   /* Tests and changes */
+  #servers .cell-sub { max-width:240px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .public { display:flex; align-items:center; gap:6px; margin-top:6px; white-space:nowrap; }
   details.failure .count-ok { color:var(--text-3); font-size:12px; margin-left:auto; }
   details.failure summary .icon.ok { color:var(--green); }
@@ -324,6 +325,10 @@
             </div>
           </div>
           <div>
+            <div class="card" id="todoCard" hidden>
+              <div class="card-head"><h2>Your requests</h2><span class="hint">so none gets lost</span></div>
+              <div id="todos"></div>
+            </div>
             <div class="card">
               <div class="card-head"><h2>Agents now</h2><span class="grow"></span><a href="#agents" class="hint">All</a></div>
               <div id="agentsNow"></div>
@@ -511,6 +516,7 @@ function applyStatus(status) {
   once('servers', status.servers, renderServers);
   once('checks', [status.checks, status.all, minute()], renderChecks);
   once('team', status.team, renderTeam);
+  once('todos', status.todos ?? [], renderTodos);
   renderStats();
   renderDash();
 }
@@ -710,6 +716,19 @@ function renderDash() {
         : [el('div', { className: 'empty' }, ['No notes yet.'])]),
     );
   });
+}
+
+function renderTodos() {
+  const todos = state.status.todos ?? [];
+  $('todoCard').hidden = !todos.length;
+  $('todos').replaceChildren(
+    ...todos.map((t) =>
+      el('div', { className: 'who' }, [
+        el('div', { className: 'what' }, [el('div', { textContent: t.text }), el('div', { className: 'mono', textContent: `#${t.id} · ${ago(Date.parse(t.at))}` })]),
+        button('Done', { kind: 'ghost', iconName: 'check', onClick: () => act(`/todo/${t.id}/done`) }),
+      ]),
+    ),
+  );
 }
 
 /* ---------- Agents ---------- */

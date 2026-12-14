@@ -2,18 +2,20 @@
   {
     "id": "TASK-001",
     "title": "Keep the user's requests: a to-do list that fills itself",
-    "status": "To Do",
+    "status": "Done",
     "priority": "high",
     "created": "2026-12-14 13:32",
-    "updated": "2026-12-14 13:32",
-    "description": "A request said in the middle of other work gets lost (e.g. 'change the page colour'). Record each request the moment it is said, and check the open ones before the agent finishes."
+    "updated": "2026-12-14 15:14",
+    "description": "A request said in the middle of other work gets lost (e.g. 'change the page colour'). Record each request the moment it is said, and check the open ones before the agent finishes.",
+    "summary": "rika-todo plugin and rika todo"
   },
   {
     "id": "TASK-002",
     "title": "rika-tunnel plugin: one command opens a tunnel (to be decided)",
-    "status": "To Do",
+    "status": "Done",
     "priority": "low",
     "created": "2026-12-14 13:32",
-    "updated": "2026-12-14 13:32"
+    "updated": "2026-12-14 15:14",
+    "summary": "rika-tunnel plugin and rika tunnel"
   }
 ]

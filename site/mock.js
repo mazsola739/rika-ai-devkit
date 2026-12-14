@@ -54,6 +54,11 @@
       { id: 'TASK-005', title: 'Dark mode: come to the dark side, we have cookies', status: 'To Do' },
     ],
     archived: 3,
+    todos: [
+      { id: 2, text: 'Make the page sky blue', at: iso(min(47)) },
+      { id: 3, text: 'And remember the towel', at: iso(min(12)) },
+    ],
+    tunnel: { up: true },
     tests: {
       job: idle(),
       last: {
@@ -177,9 +182,11 @@ Ran 42 tests across 6 files. [1.40s]
       branch: 'main',
       servers: [
         { name: 'web', run: 'bun run dev --port 4242', cwd: null, ports: [port(4242)], started: db.server.started, up: db.server.up, problem: null },
+        { name: 'tunnel-4242', run: 'cloudflared tunnel --url http://localhost:4242', cwd: null, ports: [], started: db.tunnel.up, up: db.tunnel.up, links: db.tunnel.up ? ['https://deep-thought.example'] : [], problem: null },
       ],
       checks: db.checks.map((c) => ({ name: c.name, run: c.run, fix: c.fix, ...c.job })),
       all: db.all,
+      todos: db.todos,
       team: {
         worktrees: [
           { branch: 'main', path: ROOT, here: true, offset: 0 },
@@ -269,7 +276,10 @@ Ran 42 tests across 6 files. [1.40s]
       // The second run passes: as if an agent switched to base 13 in between.
       const ok = db.tests.runs >= 2;
       db.tests.last = ok
-        ? { at: Date.now(), seconds: 1.3, command: 'bun test', code: 0, passed: 42, failed: 0, failures: [] }
+        ? {
+            at: Date.now(), seconds: 1.3, command: 'bun test', code: 0, passed: 42, failed: 0, failures: [],
+            groups: db.tests.last.groups.map((g) => ({ ...g, failed: 0, passed: g.passed + g.failed, tests: g.tests.map((t) => (t.status === 'failed' ? { ...t, status: 'passed' } : t)) })),
+          }
         : { ...db.tests.last, at: Date.now() };
       db.tests.job = done(ok ? 0 : 1);
       if (ok) {
@@ -316,10 +326,12 @@ Ran 42 tests across 6 files. [1.40s]
     if (url.pathname === '/tests/log') return text(db.tests.job.running ? 'bun test v1.4.4\n' : TEST_OUTPUT(db.tests.last.code === 0));
     if (url.pathname === '/checks/log') return text(db.checkLog);
     if (area === 'check' && action === 'log') return text(db.checkLog.split('\n').filter((l) => l.startsWith(`${name}:`)).join('\n'));
-    if (area === 'server' && action === 'log') return text(db.server.log);
+    if (area === 'server' && action === 'log') return text(name === 'web' ? db.server.log : 'Your quick tunnel has been created: https://deep-thought.example (a demo: it leads nowhere)\n');
 
     if (!post) return text('Not found', 404);
-    if (area === 'tasks') {
+    if (area === 'todo') db.todos = db.todos.filter((t) => String(t.id) !== name);
+    else if (area === 'server' && name !== 'web') db.tunnel.up = action === 'start';
+    else if (area === 'tasks') {
       if (!name) {
         const next = `TASK-${String(db.tasks.length + db.archived + 1).padStart(3, '0')}`;
         db.tasks.push({ id: next, title: body.title || 'New task', status: 'To Do', priority: body.priority || undefined });

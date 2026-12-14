@@ -8,7 +8,8 @@ import { environment } from './check.mjs';
 import { git, loadConfig } from './config.mjs';
 import { context } from './context.mjs';
 import { serve } from './platform.mjs';
-import { kill, serverList, serverLog, startServer, stopServer } from './servers.mjs';
+import { closeTodo, openTodos } from './todo.mjs';
+import { allServers, kill, serverList, serverLog, startServer, stopServer } from './servers.mjs';
 import { archiveTasks, createTask, readArchive, readOpen, STATUSES, updateTask } from './tasks.mjs';
 import { baseBranch, branchDiff, changes } from './merge.mjs';
 import { teamData } from './team.mjs';
@@ -104,6 +105,7 @@ export async function createUi(root, { port = DEFAULT_PORT, tries = 20 } = {}) {
       checks,
       all: view(jobs.get(ALL)),
       team: teamData(root),
+      todos: openTodos(root),
       branch: git(root, ['branch', '--show-current']).trim() || null,
     };
   }
@@ -168,6 +170,11 @@ export async function createUi(root, { port = DEFAULT_PORT, tries = 20 } = {}) {
       return Response.json(testsView());
     }
 
+    if (post && area === 'todo' && (action === 'done' || action === 'drop')) {
+      closeTodo(root, name, action === 'done' ? 'done' : 'dropped');
+      return Response.json(await status());
+    }
+
     if (area === 'tasks') {
       if (!post) return Response.json(tasks());
       const body = await request.json().catch(() => ({}));
@@ -180,7 +187,7 @@ export async function createUi(root, { port = DEFAULT_PORT, tries = 20 } = {}) {
     if (post && url.pathname === '/checks/run') runCheck(ALL);
     else if (post && url.pathname === '/checks/stop') stopCheck(ALL);
     else if (url.pathname === '/checks/log') return text(jobs.get(ALL)?.output ?? '');
-    else if (area === 'server' && config().servers.some((item) => item.name === name)) {
+    else if (area === 'server' && allServers(root).some((item) => item.name === name)) {
       if (action === 'log') return text(serverLog(root, name));
       if (post && action === 'start') startServer(root, name);
       else if (post && action === 'stop') stopServer(root, name);

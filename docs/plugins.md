@@ -18,6 +18,8 @@ and while any of them is on, `rika` is on the agent's PATH.
 | `rika-team` | several sessions on one repository: file claims, `/rika-team:status`, `/rika-team:work <name>`, the `parallel-work` skill | SessionStart, PreToolUse (edits), SessionEnd |
 | `rika-tasks` | `/rika-tasks:next [id]`: take the next task and start on it; the `tasks` skill | none |
 | `rika-mcp` | the commands as MCP tools (see [MCP](mcp.md)) | none |
+| `rika-todo` | the requests notepad (`rika todo`, `/rika-todo:list`). Every message you send is kept word for word; the agent notes each request and closes it when done; before it finishes it is told what is still open. All of it stays in `.git/rika/`, never committed | UserPromptSubmit, Stop |
+| `rika-tunnel` | `/rika-tunnel:start [port]` opens a public `https` address for the running project through cloudflared, `/rika-tunnel:start stop` closes it. Anyone with the address reaches the project meanwhile | none |
 
 ## Updates
 
