@@ -1,0 +1,9 @@
+name: Bug report
+description: Something in rika does not work as described
+labels: [bug]
+body:
+  - type: textarea
+    attributes: { label: What happened, description: 'What you ran, what you saw, what you expected.' }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: rika doctor, description: 'The output of rika doctor, and your operating system.', render: text }

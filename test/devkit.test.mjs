@@ -419,6 +419,11 @@ describe('plugins', () => {
     }
   });
 
+  // A fixed version keeps installed users on their cached copy until it changes; without one, updates follow commits.
+  test('no plugin pins a version', () => {
+    for (const plugin of market.plugins) expect(plugin.version).toBeUndefined();
+  });
+
   test('every hook runs a hook event rika knows', () => {
     const source = readFileSync(join(repo, 'src/hook.mjs'), 'utf8');
     for (const plugin of market.plugins) {

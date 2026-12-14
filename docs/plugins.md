@@ -19,6 +19,11 @@ and while any of them is on, `rika` is on the agent's PATH.
 | `rika-tasks` | `/rika-tasks:next [id]`: take the next task and start on it; the `tasks` skill | none |
 | `rika-mcp` | the commands as MCP tools (see [MCP](mcp.md)) | none |
 
+## Updates
+
+The plugins have no fixed version, so every change on `main` is an update.
+`/plugin marketplace update rika-ai-devkit` fetches the latest.
+
 ## Which ones to turn on
 
 - Alone on a project: `rika-context` and `rika-check`. Add `rika-stop-check` if agents often finish with failing

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Idea or suggestion
+    url: https://github.com/mazsola739/rika-ai-devkit/discussions/new?category=ideas
+    about: Tell what would make the dev kit better.
+  - name: Question
+    url: https://github.com/mazsola739/rika-ai-devkit/discussions/new?category=q-a
+    about: Ask how something works.

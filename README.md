@@ -20,6 +20,8 @@ On npm as [`rika-ai-devkit`](https://www.npmjs.com/package/rika-ai-devkit); the 
 [configuration](https://github.com/mazsola739/rika-ai-devkit/blob/main/docs/configuration.md), [the web page](https://github.com/mazsola739/rika-ai-devkit/blob/main/docs/web-page.md), [plugins](https://github.com/mazsola739/rika-ai-devkit/blob/main/docs/plugins.md),
 [MCP](https://github.com/mazsola739/rika-ai-devkit/blob/main/docs/mcp.md), [how it works](https://github.com/mazsola739/rika-ai-devkit/blob/main/docs/how-it-works.md), [troubleshooting](https://github.com/mazsola739/rika-ai-devkit/blob/main/docs/troubleshooting.md).
 
+Have an idea or found a bug? [Say so](https://github.com/mazsola739/rika-ai-devkit#ideas-and-feedback).
+
 ## As Claude Code plugins
 
 The repository is a plugin marketplace. In Claude Code:
@@ -186,6 +188,14 @@ agents never take the same task. Change them only through `rika task` or the pag
 commands, agents and skills), `.claude-plugin/marketplace.json` (the plugins and their hooks), `templates/` (what
 `init` copies). Try the plugins from a clone: `/plugin marketplace add <path to the clone>`. What is built and what is
 next: [docs/plan.md](https://github.com/mazsola739/rika-ai-devkit/blob/main/docs/plan.md).
+
+## Ideas and feedback
+
+Ideas, questions and bug reports are welcome; a free GitHub account is all it takes.
+
+- [Suggest an idea](https://github.com/mazsola739/rika-ai-devkit/discussions/new?category=ideas)
+- [Ask a question](https://github.com/mazsola739/rika-ai-devkit/discussions/new?category=q-a)
+- [Report a bug](https://github.com/mazsola739/rika-ai-devkit/issues/new?template=bug.yml)
 
 ## Sponsor
 
