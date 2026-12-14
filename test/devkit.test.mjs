@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { batches, check, matching } from '../src/check.mjs';
 import { context } from '../src/context.mjs';
-import { family, hookEvents, readEvents, recordEvents, recordHook } from '../src/core.mjs';
+import { family, hookEvents, readEvents, recordEvents, recordHook, recordRepo, waitingAgents } from '../src/core.mjs';
+import { claudeProcess } from '../src/procs.mjs';
 import { init, withContextHook } from '../src/init.mjs';
 import { exportsOf } from '../src/map.mjs';
 import { findRoot } from '../src/config.mjs';
@@ -512,11 +513,32 @@ describe('core', () => {
       const data = await fetch(`${ui.url}/core/events?after=1`).then((r) => r.json());
       expect(data.events).toHaveLength(1);
       expect(data.res.mem).toBeGreaterThan(0);
+      expect(data.procs).toHaveProperty('sessions');
+      expect(data.rika).toEqual({ servers: [], running: false });
       const ingest = await fetch(`${ui.url}/core/ingest`, { method: 'POST', headers: { 'x-rika': '1' }, body: '{"e":"idle","a":"s-s1"}' });
       expect(await ingest.json()).toEqual({ recorded: 1 });
       expect((await fetch(`${ui.url}/core/ingest`, { method: 'POST', body: '{}' })).status).toBe(403);
     } finally {
       ui.close();
     }
+  });
+
+  test('rika checks and tests are tasks of the repository core', () => {
+    const root = project({});
+    recordRepo(root, 'check', 'lint', false);
+    expect(readEvents(root).events[0]).toMatchObject({ e: 'tool', a: 'repo', k: 'check', l: 'lint', ph: 'post', ok: 0 });
+  });
+
+  test('tells which agents wait for input for over a minute', () => {
+    const root = project({});
+    recordEvents(root, [{ e: 'start', a: 's-a', n: 'orchestrator' }, { e: 'wait', a: 's-a', n: 'permission_prompt' }, { e: 'start', a: 's-b' }, { e: 'idle', a: 's-b' }, { e: 'tool', a: 's-b', k: 'Read', ph: 'pre' }]);
+    expect(waitingAgents(root, Date.now() + 61_000)).toMatchObject([{ id: 's-a', name: 'orchestrator', kind: 'permission_prompt' }]);
+    expect(waitingAgents(root)).toEqual([]);
+  });
+
+  test("finds a hook's Claude Code process past the shells", () => {
+    const table = [[10, 1, 0, 0, 'claude.exe'], [20, 10, 0, 0, 'bash.exe'], [30, 20, 0, 0, 'sh']];
+    expect(claudeProcess(table, 30)).toBe(10);
+    expect(claudeProcess(table, 99)).toBe(0);
   });
 });

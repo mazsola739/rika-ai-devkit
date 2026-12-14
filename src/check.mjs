@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { delimiter, dirname, join, relative } from 'node:path';
 import { statSync } from 'node:fs';
 import { CONFIG_FILE, git, loadConfig } from './config.mjs';
+import { recordRepo } from './core.mjs';
 import { readState, updateState } from './state.mjs';
 
 const TAIL_LINES = 40;
@@ -61,13 +62,14 @@ function fingerprint(root) {
 
 const CACHE_SIZE = 300;
 
-function run(label, command, cwd, env, cache) {
+function run(label, command, cwd, env, cache, root) {
   const key = cache && Bun.hash(`${command}\0${cwd}\0${cache.print()}`).toString(36);
   if (key && readState(cache.root, 'check-cache', {})[key]) {
     console.log(`${label}: ok (cached: passed on these same files)`);
     return true;
   }
   const passed = runNow(label, command, cwd, env);
+  if (root) recordRepo(root, 'check', label, passed);
   if (passed && key)
     updateState(cache.root, 'check-cache', {}, (saved) => {
       saved[key] = Date.now();
@@ -145,10 +147,10 @@ export function check(root, { all: every = false, changed = false, only, cache =
     if (item.run.includes('{files}')) {
       for (const batch of batches(matched)) {
         const quoted = batch.map((file) => `"${relative(cwd, join(root, file)).replaceAll('\\', '/')}"`).join(' ');
-        ok = run(item.name, item.run.replaceAll('{files}', () => quoted), cwd, env, memo) && ok;
+        ok = run(item.name, item.run.replaceAll('{files}', () => quoted), cwd, env, memo, root) && ok;
       }
     } else {
-      ok = run(item.name, item.run, cwd, env, memo) && ok;
+      ok = run(item.name, item.run, cwd, env, memo, root) && ok;
     }
     if (item.fix) git(root, ['add', '--', ...matched]);
   }

@@ -9,7 +9,7 @@
 <body>
 <div id="core"></div>
 <script type="module">
-  import { mount } from './src/main.svelte.js';
+  import { mount } from './src/main.js';
   // No rika ui behind the dev server: an endpoint that answers 404 falls back to the simulator.
   window.core = mount(document.getElementById('core'), { endpoint: new URLSearchParams(location.search).get('endpoint') });
 </script>

@@ -1,9 +1,17 @@
-// Where events come from. live: the rika ui server (/core/events, recorded by the rika-core hooks). sim: the
-// simulator. auto: live when the server answers and has recorded anything, the simulator meanwhile.
+// Where events come from. live: the rika ui server (/core/events: the hooks' event log, process samples, rika's
+// own state). sim: the simulator. auto: live when the server answers and has recorded anything, the simulator
+// meanwhile. Nothing is asked while the Core page is hidden.
 import { Simulator } from './simulator.js';
 
 const POLL_MS = 500;
 const PROBE_MS = 5000;
+
+function feed(world, data) {
+  for (const e of data.events ?? []) world.apply(e);
+  if (data.res) world.setRes(data.res);
+  if (data.procs) world.setProcs(data.procs);
+  if (data.rika) world.setRika(data.rika);
+}
 
 export function createSource({ endpoint, mode, world, onMode }) {
   let current = null; // 'live' | 'sim'
@@ -12,7 +20,8 @@ export function createSource({ endpoint, mode, world, onMode }) {
   let simTimer = null;
   let visible = true;
   let stopped = false;
-  const sim = new Simulator((events) => events.forEach((e) => world.apply(e)));
+  let sim = null;
+  let gap = false; // hidden for a while: what happened meanwhile is history, not news (no flashes, no sounds)
 
   function use(next) {
     if (current === next) return;
@@ -22,8 +31,7 @@ export function createSource({ endpoint, mode, world, onMode }) {
     clearInterval(simTimer);
     simTimer = null;
     if (next === 'sim') {
-      sim.session = null;
-      sim.actors = [];
+      sim = new Simulator((data) => feed(world, data));
       let last = performance.now();
       simTimer = setInterval(() => {
         const now = performance.now();
@@ -36,18 +44,23 @@ export function createSource({ endpoint, mode, world, onMode }) {
 
   async function poll() {
     if (stopped) return;
+    if (!visible && current) {
+      gap = true;
+      timer = setTimeout(poll, 1000);
+      return;
+    }
     let wait = POLL_MS;
     try {
       if (!endpoint) throw new Error('no endpoint');
       const response = await fetch(`${endpoint}?after=${current === 'live' ? after : 0}`);
       if (!response.ok) throw new Error(String(response.status));
       const data = await response.json();
-      world.setRes(data.res);
       if (mode === 'live' || (mode === 'auto' && data.head > 0)) {
         if (current !== 'live') use('live');
         if (data.head < after) world.reset(); // the log was cleared
-        world.replaying = after === 0;
-        for (const e of data.events) world.apply(e);
+        world.replaying = after === 0 || gap;
+        gap = false;
+        feed(world, data);
         world.replaying = false;
         after = data.head;
       } else {
@@ -58,7 +71,7 @@ export function createSource({ endpoint, mode, world, onMode }) {
       if (mode !== 'live') use('sim');
       wait = PROBE_MS;
     }
-    timer = setTimeout(poll, visible ? wait : PROBE_MS);
+    timer = setTimeout(poll, wait);
   }
 
   if (mode === 'sim') use('sim');
@@ -68,7 +81,7 @@ export function createSource({ endpoint, mode, world, onMode }) {
     get mode() {
       return current;
     },
-    burst: (kind) => current === 'sim' && sim.burst(kind),
+    burst: (kind) => current === 'sim' && sim?.burst(kind),
     setVisible(v) {
       visible = v;
     },

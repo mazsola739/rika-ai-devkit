@@ -7,7 +7,8 @@ import { join } from 'node:path';
 import { environment } from './check.mjs';
 import { git, loadConfig } from './config.mjs';
 import { context } from './context.mjs';
-import { readEvents, recordEvents, resourceSampler } from './core.mjs';
+import { readEvents, recordEvents, resourceSampler, waitingAgents } from './core.mjs';
+import { processSampler } from './procs.mjs';
 import { kill, serverList, serverLog, startServer, stopServer } from './servers.mjs';
 import { archiveTasks, createTask, readArchive, readOpen, STATUSES, updateTask } from './tasks.mjs';
 import { baseBranch, branchDiff, changes } from './merge.mjs';
@@ -18,9 +19,6 @@ const PAGE = join(import.meta.dirname, 'ui.html');
 const RIKA = join(import.meta.dirname, '..', 'bin', 'rika.mjs');
 /** The Core page's prebuilt bundle (plugins/core, `bun run build` there). */
 const CORE_BUNDLE = join(import.meta.dirname, '..', 'plugins', 'core', 'build', 'core.js');
-const CORE_PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>Core · Rika</title><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>html,body{margin:0;height:100%;background:#05080f}#core{position:fixed;inset:0}</style></head>
-<body><div id="core"></div><script src="/core/app.js"></script><script>RikaCore.mount(document.getElementById('core'), { endpoint: '/core/events' });</script></body></html>`;
 const OUTPUT_LIMIT = 20000;
 export const DEFAULT_PORT = 1337; // leet
 /** The "all checks" job's key; a check's job key is its name. */
@@ -56,6 +54,20 @@ export function createUi(root, { port = DEFAULT_PORT, tries = 20 } = {}) {
   const jobs = new Map();
   const config = () => loadConfig(root);
   const resources = resourceSampler();
+  const procs = processSampler(root);
+  let rika = { at: 0, value: null };
+
+  /** rika's own state for the repository core: its servers and whether a check or the tests run now (every 5 s). */
+  async function rikaSummary() {
+    if (Date.now() - rika.at < 5000 && rika.value) return rika.value;
+    rika.at = Date.now();
+    let servers = [];
+    try {
+      servers = (await serverList(root)).map((item) => ({ name: item.name, up: !!item.up }));
+    } catch {}
+    rika.value = { servers, running: [...jobs.values()].some((job) => job.running) };
+    return rika.value;
+  }
 
   function runCheck(key) {
     if (jobs.get(key)?.running) return;
@@ -110,6 +122,7 @@ export function createUi(root, { port = DEFAULT_PORT, tries = 20 } = {}) {
       checks,
       all: view(jobs.get(ALL)),
       team: teamData(root),
+      waiting: waitingAgents(root),
       branch: git(root, ['branch', '--show-current']).trim() || null,
     };
   }
@@ -151,13 +164,12 @@ export function createUi(root, { port = DEFAULT_PORT, tries = 20 } = {}) {
     if (url.pathname === '/status') return Response.json(await status());
     if (url.pathname === '/context') return text(context(root));
 
-    if (url.pathname === '/core/' || url.pathname === '/core') return new Response(CORE_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8' } });
     if (url.pathname === '/core/app.js') {
       if (!existsSync(CORE_BUNDLE)) return text('The Core bundle is not built: run `bun install && bun run build` in plugins/core', 404);
       return new Response(readFileSync(CORE_BUNDLE), { headers: { 'content-type': 'text/javascript; charset=utf-8' } });
     }
     if (url.pathname === '/core/events') {
-      return Response.json({ ...readEvents(root, Number(url.searchParams.get('after')) || 0), res: resources() });
+      return Response.json({ ...readEvents(root, Number(url.searchParams.get('after')) || 0), res: resources(), procs: procs.sample(), rika: await rikaSummary() });
     }
     if (post && url.pathname === '/core/ingest') {
       const body = await request.text();
@@ -234,6 +246,7 @@ export function createUi(root, { port = DEFAULT_PORT, tries = 20 } = {}) {
   /** Ends the page and its check runs. Servers keep running: they are shared, Stop ends them. */
   function close() {
     for (const key of jobs.keys()) stopCheck(key);
+    procs.stop();
     server.stop(true);
   }
 

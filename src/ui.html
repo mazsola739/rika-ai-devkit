@@ -496,6 +496,11 @@ function showCore(visible) {
   if (core) return core.setVisible(visible);
   if (!visible || coreLoading) return;
   coreLoading = true;
+  // The demo site has the bundle inline and runs it on the simulator.
+  if (window.RikaCore) {
+    core = window.RikaCore.mount($('coreMount'), { endpoint: '/core/events', demo: !!window.RIKA_DEMO });
+    return core.setVisible(page === 'core');
+  }
   const script = el('script', { src: '/core/app.js' });
   script.onload = () => {
     core = window.RikaCore.mount($('coreMount'), { endpoint: '/core/events' });
@@ -1008,6 +1013,11 @@ function watch(before, after) {
   for (const s of after.servers) {
     const was = before.servers.find((x) => x.name === s.name);
     if (was?.up && !s.up && !s.started) notify(`Server stopped: ${s.name}`, s.problem ?? 'It no longer answers on its ports.');
+  }
+  // An agent waiting for input for over a minute (from the Core event log), once per wait.
+  for (const w of after.waiting ?? []) {
+    if ((before.waiting ?? []).some((x) => x.id === w.id && x.since === w.since)) continue;
+    notify(w.kind === 'idle' ? `${w.name} is waiting for you` : `${w.name} asks for permission`, 'For over a minute now.');
   }
 }
 function watchTasks(before, after) {

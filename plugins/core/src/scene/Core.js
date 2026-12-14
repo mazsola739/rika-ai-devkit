@@ -1,178 +1,197 @@
-// One agent's core. The look comes from a style (styles/*.js); everything an agent's state means is here, the same
-// for every style: grey when ended, a pulse when waiting, sparks when working, a status halo for tool results.
-import * as THREE from 'three';
+// One agent's core. The look comes from a style (styles/*.js); what an agent's state means is here, the same for
+// every style: grey when ended, a gaussian pulse when waiting (a yellow glow over a paled palette for a permission
+// prompt), electric impulses while working, a status halo for tool results that stays red until fixed, and
+// stronger nodes while its commands load the machine.
+import * as THREE from 'three/webgpu';
 import { lift, roles } from '../lib/palettes.js';
-import { coreUniforms, glowMap, linesMaterial, ringMap, sprite } from './materials.js';
+import { coreUniforms, disposeTree, glow, lines } from './nodes.js';
 
 const STATUS = {
   ok: new THREE.Color('#3dff9a'),
   orange: new THREE.Color('#ff9a1f'),
+  // red, cherry, crimson, scarlet: each failed rerun of the same task a stronger red
   fail: [null, new THREE.Color('#ff3030'), new THREE.Color('#e3125f'), new THREE.Color('#c8102e'), new THREE.Color('#ff2400')],
+  attention: new THREE.Color('#ffd23f'),
 };
 const BOLTS = 8;
-const BOLT_POINTS = 14;
-const FAIL_FADE_S = 60;
+const BOLT_POINTS = 16;
+const PLATE = new THREE.Color('#0a1222');
+
+/** A periodic gaussian bump, 0..1. `p` (0..1) is how impulsive: higher is faster and sharper. */
+export function pulseWave(t, p, reduced = false) {
+  const hz = reduced ? 0.15 : 0.22 + 0.7 * p;
+  const sigma = reduced ? 0.3 : 0.3 - 0.22 * Math.min(1, Math.max(0, p));
+  const phase = (t * hz) % 1;
+  const g = Math.exp(-((phase - 0.5) ** 2) / (2 * sigma * sigma));
+  const floor = Math.exp(-0.25 / (2 * sigma * sigma));
+  return (g - floor) / (1 - floor);
+}
 
 export class Core {
-  constructor({ id, root, palette, style, budget }) {
+  constructor({ id, role, size, palette, style, budget, light }) {
     this.id = id;
-    this.root = root;
+    this.role = role; // repo | root | sub
     this.style = style;
     this.budget = budget;
-    this.size = root ? 2.2 : 1;
+    this.size = size;
+    this.light = light;
     this.group = new THREE.Group();
     this.spin = new THREE.Group(); // what the style rotates
     this.group.add(this.spin);
     this.u = coreUniforms();
-    this.u.uPixelRatio.value = budget.pixelRatio;
     const r = roles(palette);
     this.colors = Object.fromEntries(Object.entries(r).map(([k, hex]) => [k, new THREE.Color(...lift(hex, k === 'deep' ? 0.22 : 0.4))]));
     this.sat = 1;
     this.bright = 1;
-    this.halo = { color: new THREE.Color(), strength: 0, kind: null, level: 0, at: 0 };
+    this.pale = 0;
+    this.flashState = null; // { kind: ok | fixed, at }
     this.position = new THREE.Vector3();
     this.target = new THREE.Vector3();
-    this.placed = false;
 
-    this.nucleus = sprite(glowMap(), this.colors.core.clone(), 2.4, 0.9);
+    this.plate = glow('plate', { scale: 9.5 });
+    this.plate.userData.color.copy(PLATE);
+    this.plate.userData.opacity.value = light ? 0.9 : 0;
+    this.plate.renderOrder = -1;
+    this.plate.visible = light;
+    this.group.add(this.plate);
+    this.nucleus = glow('glow', { scale: 2.4 });
     this.group.add(this.nucleus);
-    this.haloSprite = sprite(ringMap(), new THREE.Color(), 6.4, 0);
-    this.group.add(this.haloSprite);
-    this.hit = new THREE.Mesh(new THREE.SphereGeometry(3, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
+    this.halo = glow('ring', { scale: 6.4 });
+    this.group.add(this.halo);
+    this.attention = glow('glow', { scale: 8 });
+    this.group.add(this.attention);
+    const hitMaterial = new THREE.MeshBasicNodeMaterial();
+    hitMaterial.visible = false;
+    this.hit = new THREE.Mesh(new THREE.SphereGeometry(3.4, 8, 6), hitMaterial);
     this.hit.userData.coreId = id;
     this.group.add(this.hit);
 
     this.bolts = [];
-    const boltCount = Math.max(2, Math.round(BOLTS * Math.min(1.5, budget.segments)));
-    for (let i = 0; i < boltCount; i++) {
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(BOLT_POINTS * 3), 3));
-      const colors = new Float32Array(BOLT_POINTS * 3);
-      const along = new Float32Array(BOLT_POINTS);
-      for (let k = 0; k < BOLT_POINTS; k++) along[k] = k / (BOLT_POINTS - 1);
-      geo.setAttribute('aColor', new THREE.Float32BufferAttribute(colors, 3));
-      geo.setAttribute('aAlong', new THREE.Float32BufferAttribute(along, 1));
-      const mat = linesMaterial(this.u, { dash: 0, opacity: 0 });
-      const line = new THREE.Line(geo, mat);
+    const count = Math.max(3, Math.round(BOLTS * Math.min(1.5, budget.segments)));
+    for (let i = 0; i < count; i++) {
+      const along = Array.from({ length: BOLT_POINTS }, (_, k) => k / (BOLT_POINTS - 1));
+      const line = lines(this.u, { positions: new Float32Array(BOLT_POINTS * 3), colors: new Float32Array(BOLT_POINTS * 3), along }, { strip: true, alpha: 0 });
       line.visible = false;
       this.spin.add(line);
       this.bolts.push({ line, life: 0, max: 0 });
     }
 
     style.build(this);
-    this.group.scale.setScalar(this.size);
+    this.group.scale.setScalar(size);
   }
 
-  /** A decision: an electric impulse between two points the style chooses. */
+  /** A decision: an electric impulse along a path the style chooses (between its nodes, along an arc or an arm). */
   spark(strength = 1) {
     const bolt = this.bolts.find((b) => b.life <= 0) ?? this.bolts[0];
-    const [a, b] = this.style.sparkEnds(this);
-    const pos = bolt.line.geometry.attributes.position.array;
-    const col = bolt.line.geometry.attributes.aColor.array;
-    const jag = this.style.jag ?? 0.35;
-    const mid = new THREE.Vector3();
+    const path = this.style.sparkPath(this);
+    if (!path || path.length < 2) return;
+    const geo = bolt.line.geometry;
+    const pos = geo.attributes.position.array;
+    const col = geo.attributes.aColor.array;
+    const jag = this.style.jag ?? 0.2;
+    const v = new THREE.Vector3();
+    const segments = path.length - 1;
     for (let k = 0; k < BOLT_POINTS; k++) {
       const f = k / (BOLT_POINTS - 1);
-      mid.lerpVectors(a, b, f);
-      if (this.style.boltCurve) this.style.boltCurve(mid, f, a, b, this);
+      const x = f * segments;
+      const i = Math.min(segments - 1, Math.floor(x));
+      v.lerpVectors(path[i], path[i + 1], x - i);
       const off = k === 0 || k === BOLT_POINTS - 1 ? 0 : jag * Math.sin(f * Math.PI);
-      pos[k * 3] = mid.x + (Math.random() - 0.5) * off;
-      pos[k * 3 + 1] = mid.y + (Math.random() - 0.5) * off;
-      pos[k * 3 + 2] = mid.z + (Math.random() - 0.5) * off;
+      pos[k * 3] = v.x + (Math.random() - 0.5) * off;
+      pos[k * 3 + 1] = v.y + (Math.random() - 0.5) * off;
+      pos[k * 3 + 2] = v.z + (Math.random() - 0.5) * off;
       const c = f < 0.5 ? this.colors.core : this.colors.main;
-      col[k * 3] = c.r * 1.4;
-      col[k * 3 + 1] = c.g * 1.4;
-      col[k * 3 + 2] = c.b * 1.4;
+      col[k * 3] = c.r * 1.5;
+      col[k * 3 + 1] = c.g * 1.5;
+      col[k * 3 + 2] = c.b * 1.5;
     }
-    bolt.line.geometry.attributes.position.needsUpdate = true;
-    bolt.line.geometry.attributes.aColor.needsUpdate = true;
-    bolt.max = bolt.life = 0.28 + 0.25 * strength;
+    geo.attributes.position.needsUpdate = true;
+    geo.attributes.aColor.needsUpdate = true;
+    bolt.max = bolt.life = 0.3 + 0.25 * strength;
     bolt.line.visible = true;
   }
 
-  /** A tool result: a halo flash; failures stay lit, stronger with each failed rerun, until fixed. */
-  status(kind, level) {
-    this.halo.kind = kind;
-    this.halo.level = level;
-    this.halo.at = performance.now() / 1000;
+  /** A short-lived result glow: ok (a green flash) or fixed (red, then orange, then green). */
+  flash(kind) {
+    if (kind === 'ok' && this.flashState?.kind === 'fixed' && performance.now() / 1000 - this.flashState.at < 3) return;
+    this.flashState = { kind, at: performance.now() / 1000 };
   }
 
   update(dt, t, agent, ctx) {
-    const { settings, energy, reduced } = ctx;
+    const { settings, energy, reduced, motion } = ctx;
     const u = this.u;
-    u.uTime.value = t;
     const ended = agent.state === 'ended';
     const waiting = agent.state === 'waiting';
-    this.sat += ((ended ? 0 : 1) - this.sat) * Math.min(1, dt * 1.5);
-    u.uSat.value = this.sat;
-
-    // Waiting: a pulse in the core's own colours; "pulse" sets how impulsive (sharp and fast) it is.
-    let pulse = 0;
-    if (waiting) {
-      const p = settings.pulse;
-      const urgent = agent.waitKind && agent.waitKind !== 'idle' && agent.waitKind !== 'prompt';
-      const hz = reduced ? 0.25 : (0.35 + 0.9 * p) * (urgent ? 1.6 : 1);
-      const wave = 0.5 + 0.5 * Math.sin(t * Math.PI * 2 * hz);
-      pulse = Math.pow(wave, 1 + 5 * p) * (0.4 + 0.6 * Math.min(1, p));
-    }
-    u.uPulse.value = pulse * 0.1;
+    const permission = waiting && agent.waitKind === 'permission';
     const activity = Math.min(1.5, agent.activity ?? 0);
-    const target = ended ? 0.35 : 0.75 + 0.25 * activity + 0.2 * energy + pulse * 0.9;
+    const load = Math.min(1, agent.load ?? 0);
+
+    u.time.value += dt * motion * (ended ? 0.2 : 0.6 + activity * 0.5);
+    this.sat += ((ended ? 0 : 1) - this.sat) * Math.min(1, dt * 1.5);
+    u.sat.value = this.sat;
+    this.pale += ((permission ? 0.65 : 0) - this.pale) * Math.min(1, dt * 3);
+    u.pale.value = this.pale;
+
+    const pulse = waiting ? pulseWave(t, settings.pulse, reduced) : 0;
+    u.pulse.value = pulse * 0.06;
+    const target = ended ? 0.35 : 0.75 + 0.2 * activity + 0.35 * load + 0.1 * energy + (permission ? 0 : pulse * 0.8);
     this.bright += (target - this.bright) * Math.min(1, dt * 4);
-    u.uBright.value = this.bright * settings.glow;
-    u.uOpacity.value = ended ? 0.55 : 1;
-    u.uFlow.value = settings.speed * (0.5 + activity);
-    u.uWobble.value = 0.04 + 0.08 * activity * settings.speed;
+    u.bright.value = this.bright * settings.glow;
+    u.opacity.value = ended ? 0.55 : 1;
+    u.flow.value = 0.5 + activity + load;
+    u.size.value = 1 + load * 0.7 + activity * 0.08;
+    u.load.value = load;
 
     const grey = (c, out) => {
       const l = c.r * 0.299 + c.g * 0.587 + c.b * 0.114;
       return out.setRGB(l + (c.r - l) * this.sat, l + (c.g - l) * this.sat, l + (c.b - l) * this.sat);
     };
-    grey(this.colors.core, this.nucleus.material.color);
-    this.nucleus.material.opacity = (ended ? 0.35 : 0.8) * Math.min(1.6, settings.glow) * (0.7 + 0.3 * this.bright);
-    this.nucleus.scale.setScalar(2.4 * (1 + pulse * 0.45 + activity * 0.15));
+    grey(this.colors.core, this.nucleus.userData.color).lerp(new THREE.Color(0.85, 0.85, 0.8), this.pale * 0.6);
+    this.nucleus.userData.opacity.value = (ended ? 0.35 : 0.75) * Math.min(1.6, settings.glow) * (0.7 + 0.3 * this.bright);
+    this.nucleus.scale.setScalar(2.4 * (1 + pulse * 0.5 + activity * 0.12 + load * 0.35));
 
-    // Status halo.
-    const h = this.halo;
-    const age = performance.now() / 1000 - h.at;
+    // Results: a flash (ok, fixed) over the lasting state (a failure stays until it is fixed).
+    const halo = this.halo.userData;
     let strength = 0;
-    if (h.kind === 'ok') {
-      h.color.copy(STATUS.ok);
-      strength = Math.max(0, 1 - age / 1.1) * 0.35;
-    } else if (h.kind === 'fixed') {
-      // red -> orange -> green, then fade
-      if (age < 1) h.color.copy(STATUS.fail[1]).lerp(STATUS.orange, age);
-      else h.color.copy(STATUS.orange).lerp(STATUS.ok, Math.min(1, age - 1));
-      strength = (age < 2.5 ? 0.75 : Math.max(0, 1 - (age - 2.5) / 1.5) * 0.75);
-    } else if (h.kind === 'fail') {
-      const L = Math.max(1, Math.min(4, h.level));
-      h.color.copy(STATUS.fail[L]);
+    const f = this.flashState;
+    const age = f ? performance.now() / 1000 - f.at : 99;
+    if (f?.kind === 'fixed' && age < 3) {
+      if (age < 1) halo.color.copy(STATUS.fail[1]).lerp(STATUS.orange, age);
+      else halo.color.copy(STATUS.orange).lerp(STATUS.ok, Math.min(1, age - 1));
+      strength = age < 2.2 ? 0.6 : 0.6 * (1 - (age - 2.2) / 0.8);
+    } else if (f?.kind === 'ok' && age < 1.1 && !agent.failLevel) {
+      halo.color.copy(STATUS.ok);
+      strength = (1 - age / 1.1) * 0.3;
+    } else if (agent.failLevel) {
+      const L = Math.max(1, Math.min(4, agent.failLevel));
+      halo.color.copy(STATUS.fail[L]);
       const flicker = reduced ? 1 : 1 - (L - 1) * 0.12 * (0.5 + 0.5 * Math.sin(t * (6 + L * 4)));
-      strength = (0.3 + L * 0.12) * flicker * Math.max(0, 1 - age / FAIL_FADE_S);
+      strength = (0.28 + L * 0.1) * flicker;
     }
-    if (ended) strength *= 0.3;
-    h.strength = strength;
-    this.haloSprite.material.color.copy(h.color);
-    this.haloSprite.material.opacity = strength;
-    this.haloSprite.scale.setScalar((this.root ? 4.2 : 6.4) * (1 + (h.kind === 'fail' ? h.level * 0.06 : 0)) * (1 + pulse * 0.1));
-    this.haloSprite.visible = strength > 0.01;
+    if (ended) strength *= 0.35;
+    halo.opacity.value = strength;
+    this.halo.visible = strength > 0.01;
+    this.halo.scale.setScalar((this.role === 'sub' ? 6.4 : 4.6) * (1 + (agent.failLevel ?? 0) * 0.05) * (1 + pulse * 0.08));
+
+    // A permission prompt: a yellow glow that always shows, pulsing.
+    const att = this.attention.userData;
+    att.color.copy(STATUS.attention);
+    att.opacity.value = permission ? (0.35 + 0.4 * pulse) * Math.min(1.4, settings.glow) : 0;
+    this.attention.visible = permission;
+    this.attention.scale.setScalar(7.5 * (1 + pulse * 0.15));
 
     for (const bolt of this.bolts) {
       if (bolt.life <= 0) continue;
       bolt.life -= dt;
-      bolt.line.material.uniforms.uAlpha.value = Math.max(0, bolt.life / bolt.max) * (0.6 + Math.random() * 0.4);
+      bolt.line.userData.alpha.value = Math.max(0, bolt.life / bolt.max) * (0.6 + Math.random() * 0.4);
       if (bolt.life <= 0) bolt.line.visible = false;
     }
 
-    if (!reduced) this.style.animate(this, dt * settings.speed * (ended ? 0.15 : 0.5 + activity), t);
+    if (!reduced) this.style.animate(this, dt * motion * (ended ? 0.2 : 0.6 + activity * 0.5), t);
     this.group.position.copy(this.position);
   }
 
   dispose() {
-    this.group.traverse((o) => {
-      o.geometry?.dispose();
-      if (o.material) for (const m of [o.material].flat()) m.dispose();
-    });
-    this.group.removeFromParent();
+    disposeTree(this.group);
   }
 }

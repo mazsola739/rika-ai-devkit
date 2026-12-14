@@ -44,10 +44,12 @@ and merges (it is disabled while there is uncommitted work or a conflict).
 ## Core
 
 The agents at work as glowing AI cores: one per agent in its model's palette, the orchestrator in the middle and
-its subagents around it. Sparks while an agent works, a pulse while it waits for you, a green, red or
-red-to-green glow for each tool result, light packets for messages. The panel on the right picks the style, the
-quality and a palette per model. Its data comes from the `rika-core` plugin; without it the page runs on a
-simulator. Details: [plugins/core](../plugins/core/README.md).
+its subagents around it (or, with several sessions, the repository core in the middle and the sessions around
+it). Impulses while an agent works, a pulse while it waits for you (a yellow glow for a permission prompt), a
+green, red or red-to-green glow for each result, stronger nodes while its commands load the machine, light packets
+for messages. The JARVIS-like readout shows the counts, the load and an event log. The panel on the right picks the
+style, the quality, a palette per model, the data source and the sounds. Its data comes from the `rika-ui` plugin's
+hooks; without them the page runs on a simulator. Details: [plugins/core](../plugins/core/README.md).
 
 ## Project overview
 
@@ -56,8 +58,8 @@ The `rika context` output: exactly what a new agent session reads first.
 ## Notifications
 
 **Notify me** (top right) turns on desktop notifications. While the tab is in the background, you get one when a
-check or the tests fail, a server stops, a merge ends, or a task is moved to Done. The setting is kept in the
-browser.
+check or the tests fail, a server stops, a merge ends, a task is moved to Done, or an agent has waited for input
+for over a minute. The setting is kept in the browser.
 
 ## Security
 

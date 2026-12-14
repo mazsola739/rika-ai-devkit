@@ -1,70 +1,73 @@
-// The renderer and its loop. It draws only while visible, at the preset's frame cap, and drops one quality level
-// when frames stay too slow. Cores are made and removed as agents come and go; changing the style, quality or a
-// palette rebuilds them.
-import * as THREE from 'three';
+// The renderer and its loop (WebGPU, or WebGL 2 where WebGPU is missing). It draws only while visible, at the
+// preset's frame cap, and drops one quality level when frames stay too slow. Cores are made and removed as agents
+// come and go; changing the style, quality, a palette, the theme or the view rebuilds them.
+//
+// Views: Session shows one session (the orchestrator in the middle, its subagents on rings around it).
+// Multisession puts the repository core in the middle, the sessions on a ring around it, each with its subagents.
+// Auto picks multisession while two or more sessions are live.
+import * as THREE from 'three/webgpu';
+import { pass } from 'three/tsl';
+import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { REPO } from '../lib/world.js';
 import { paletteById } from '../lib/palettes.js';
 import { budget, PRESET_ORDER } from '../lib/quality.js';
 import { Core } from './Core.js';
 import { Links } from './Links.js';
-import { coreUniforms, makePoints, pointsMaterial } from './materials.js';
-import jarvis from './styles/jarvis.js';
-import nebula from './styles/nebula.js';
-import ultron from './styles/ultron.js';
+import { coreUniforms, disposeTree, particles } from './nodes.js';
+import arc from './styles/arc.js';
+import galaxy from './styles/galaxy.js';
+import neural from './styles/neural.js';
 
-export const STYLES = { jarvis, ultron, nebula };
+export const STYLES = { arc, neural, galaxy };
 const SLOW_FRAMES_S = 3;
+/** The motion slider's default; the styles are tuned to look right at it. */
+const MOTION_UNIT = 0.005;
+const BACKGROUND = { dark: 0x05080f, light: 0xeef2f7 };
 
 export class Engine {
-  constructor(container, { world, settings, onQualityDrop, onSelect, labelLayer }) {
-    this.container = container;
-    this.world = world;
-    this.settings = settings;
-    this.onQualityDrop = onQualityDrop;
-    this.onSelect = onSelect;
-    this.labelLayer = labelLayer;
+  constructor(container, { world, settings, labelLayer, onQualityDrop, onSelect, onEffect, onFail }) {
+    Object.assign(this, { container, world, settings, labelLayer, onQualityDrop, onSelect, onEffect });
     this.visible = true;
+    this.light = false;
     this.cores = new Map();
     this.labels = new Map();
     this.key = '';
     this.fps = 0;
-
-    this.renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true, powerPreference: 'low-power' });
-    this.renderer.setClearColor(0x05080f, 1);
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    container.appendChild(this.renderer.domElement);
-    this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(48, 1, 0.1, 400);
-    this.camera.position.set(0, 12, 44);
-    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
-    this.controls.enableDamping = true;
-    this.controls.autoRotateSpeed = 0.35;
-    this.controls.minDistance = 6;
-    this.controls.maxDistance = 120;
-    this.links = new Links(this.scene);
-    this.focus = null;
-    this.clock = new THREE.Clock();
     this.time = 0;
     this.acc = 0;
     this.slow = 0;
     this.frames = 0;
     this.fpsAt = 0;
+    this.last = performance.now();
+    this.view = 'session';
+    this.shownSession = null;
+    this.ready = false;
+
+    this.renderer = new THREE.WebGPURenderer({ antialias: false, powerPreference: 'low-power' });
+    this.renderer.toneMapping = THREE.NoToneMapping;
+    container.appendChild(this.renderer.domElement);
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(48, 1, 0.1, 600);
+    this.camera.position.set(0, 12, 44);
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls.enableDamping = true;
+    this.controls.autoRotateSpeed = 0.35;
+    this.controls.minDistance = 6;
+    this.controls.maxDistance = 260;
+    this.focus = null;
 
     this.resize = this.resize.bind(this);
     this.observer = new ResizeObserver(this.resize);
     this.observer.observe(container);
-    this.resize();
 
     const ray = new THREE.Raycaster();
     const down = { x: 0, y: 0 };
-    this.renderer.domElement.addEventListener('pointerdown', (e) => Object.assign(down, { x: e.clientX, y: e.clientY }));
-    this.renderer.domElement.addEventListener('pointerup', (e) => {
+    const canvas = this.renderer.domElement;
+    canvas.addEventListener('pointerdown', (e) => Object.assign(down, { x: e.clientX, y: e.clientY }));
+    canvas.addEventListener('pointerup', (e) => {
       if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) return;
-      const rect = this.renderer.domElement.getBoundingClientRect();
+      const rect = canvas.getBoundingClientRect();
       ray.setFromCamera(new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1), this.camera);
       const hit = ray.intersectObjects([...this.cores.values()].map((c) => c.hit))[0];
       this.focus = hit ? hit.object.userData.coreId : null;
@@ -72,7 +75,18 @@ export class Engine {
     });
 
     this.loop = this.loop.bind(this);
-    this.raf = requestAnimationFrame(this.loop);
+    this.renderer
+      .init()
+      .then(() => {
+        this.ready = true;
+        this.resize();
+        this.raf = requestAnimationFrame(this.loop);
+      })
+      .catch((error) => onFail?.(error));
+  }
+
+  get backend() {
+    return this.renderer.backend?.isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
   }
 
   resize() {
@@ -82,132 +96,214 @@ export class Engine {
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
     this.camera.aspect = w / h;
+    // The panel covers the right edge: the scene centres in what is left.
+    if (this.inset) this.camera.setViewOffset(w, h, this.inset / 2, 0, w, h);
+    else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
-    this.composer?.setSize(w, h);
-    this.bloom?.setSize(w, h);
+  }
+
+  /** Pixels on the right that the panel covers. */
+  setInset(px) {
+    if (this.inset === px) return;
+    this.inset = px;
+    this.resize();
   }
 
   setVisible(v) {
     this.visible = v;
-    if (v) this.clock.getDelta();
+    this.last = performance.now();
   }
 
-  /** Rebuilds everything that depends on style, quality and palettes. */
+  setTheme(light) {
+    this.light = light;
+  }
+
+  /** Which view is showing now: the setting, or for Auto, multisession while two or more sessions are live. */
+  resolveView() {
+    const s = this.settings;
+    if (s.view === 'session' || s.view === 'multi') return s.view;
+    return this.world.liveSessions().length >= 2 ? 'multi' : 'session';
+  }
+
+  /** The session the Session view shows: the chosen one (manual), else the one heard from last. */
+  pickSession() {
+    const sessions = this.world.sessions();
+    const chosen = this.settings.view === 'session' && sessions.find((a) => a.id === this.settings.session);
+    if (chosen) return chosen.id;
+    const live = sessions.filter((a) => a.state !== 'ended');
+    const pool = live.length ? live : sessions;
+    return pool.sort((a, b) => b.seen - a.seen)[0]?.id ?? null;
+  }
+
+  /** The agents to draw, each with its role, size and parent edge. */
+  scope() {
+    const view = this.resolveView();
+    const shown = new Map(); // id -> { role, size }
+    const edges = [];
+    const add = (id, depth, multi) => {
+      for (const kid of this.world.children(id)) {
+        shown.set(kid.id, { role: 'sub', size: multi ? 0.75 : 1 });
+        edges.push([id, kid.id]);
+        if (depth < 2) add(kid.id, depth + 1, multi);
+      }
+    };
+    if (view === 'multi') {
+      shown.set(REPO, { role: 'repo', size: 2.6 });
+      for (const session of this.world.sessions()) {
+        shown.set(session.id, { role: 'root', size: 1.6 });
+        edges.push([REPO, session.id]);
+        add(session.id, 0, true);
+      }
+    } else {
+      const id = this.pickSession();
+      if (id) {
+        shown.set(id, { role: 'root', size: 2.2 });
+        add(id, 0, false);
+      }
+    }
+    return { view, shown, edges, root: view === 'session' ? this.pickSession() : REPO };
+  }
+
+  /** Rebuilds everything that depends on style, quality, palettes, theme and view. */
   rebuild() {
     for (const core of this.cores.values()) core.dispose();
     this.cores.clear();
-    this.links.sync(this.cores, this.world);
+    this.links?.dispose();
     this.budget = budget(this.settings);
     this.renderer.setPixelRatio(this.budget.pixelRatio);
+    this.renderer.setClearColor(this.light ? BACKGROUND.light : BACKGROUND.dark, 1);
+    this.links = new Links(this.scene, { budget: this.budget, light: this.light, density: this.settings.style === 'galaxy' ? 1.8 : 1 });
     this.resize();
     this.setupStars();
     this.setupBloom();
   }
 
   setupStars() {
-    this.stars?.geometry.dispose();
-    this.stars?.material.dispose();
-    this.stars?.removeFromParent();
+    if (this.stars) disposeTree(this.stars);
+    this.stars = null;
+    if (this.light) return;
     const n = Math.round(900 * this.budget.particles);
-    const p = [];
-    const c = [];
-    const s = [];
-    const seed = [];
+    const data = { positions: [], colors: [], sizes: [], seeds: [] };
     for (let i = 0; i < n; i++) {
-      const v = new THREE.Vector3().randomDirection().multiplyScalar(60 + Math.random() * 90);
-      p.push(v.x, v.y, v.z);
-      const k = 0.25 + Math.random() * 0.35;
-      c.push(k * 0.7, k * 0.85, k);
-      s.push(0.4 + Math.random() * 0.8);
-      seed.push(Math.random());
+      const v = new THREE.Vector3().randomDirection().multiplyScalar(120 + Math.random() * 160);
+      data.positions.push(v.x, v.y, v.z);
+      const k = 0.18 + Math.random() * 0.25;
+      data.colors.push(k * 0.7, k * 0.85, k);
+      data.sizes.push(0.3 + Math.random() * 0.6);
+      data.seeds.push(Math.random());
     }
-    const u = coreUniforms();
-    u.uPixelRatio.value = this.budget.pixelRatio;
-    u.uWobble.value = 0;
-    this.starUniforms = u;
-    this.stars = makePoints(pointsMaterial(u), p, c, s, seed);
+    this.starUniforms = coreUniforms();
+    this.stars = particles(this.starUniforms, data, { move: (rest) => rest, twinkle: 0.4 });
     this.scene.add(this.stars);
   }
 
+  /** Real bloom only on High and Ultra, never on the light page; a high threshold keeps the background dark. */
   setupBloom() {
-    if (!this.budget.bloom) {
-      this.composer = null;
-      return;
-    }
-    if (!this.composer) {
-      const size = new THREE.Vector2(this.container.clientWidth, this.container.clientHeight);
-      this.composer = new EffectComposer(this.renderer);
-      this.composer.addPass(new RenderPass(this.scene, this.camera));
-      this.bloom = new UnrealBloomPass(size, 0.9, 0.6, 0.1);
-      this.composer.addPass(this.bloom);
-      this.composer.addPass(new OutputPass());
-    }
-    this.composer.setPixelRatio(this.budget.pixelRatio);
-    this.resize();
+    this.pipeline = null;
+    if (!this.budget.bloom || this.light) return;
+    this.pipeline = new THREE.RenderPipeline(this.renderer);
+    const scenePass = pass(this.scene, this.camera);
+    const color = scenePass.getTextureNode('output');
+    this.bloomNode = bloom(color, 0.45, 0.35, 0.62);
+    this.pipeline.outputNode = color.add(this.bloomNode);
   }
 
-  /** Cores for new agents, none for gone ones. */
+  /** Cores for the agents in view, none for the others. */
   syncCores() {
     const s = this.settings;
-    const key = JSON.stringify([s.style, s.quality, s.density, s.fpsCap, s.palettes]);
+    const scope = this.scope();
+    const key = JSON.stringify([s.style, s.quality, s.density, s.fpsCap, s.palettes, this.light, scope.view]);
     if (key !== this.key) {
+      const viewChanged = !this.key || JSON.parse(this.key).at(-1) !== scope.view;
       this.key = key;
       this.rebuild();
+      if (viewChanged) this.frameView = true;
     }
-    if (this.syncedVersion === this.world.version && this.cores.size) return;
-    this.syncedVersion = this.world.version;
-    const style = STYLES[s.style] ?? jarvis;
-    for (const [id, agent] of this.world.agents) {
-      if (this.cores.has(id)) continue;
-      const palette = paletteById(s.palettes[this.world.modelOf(agent)]);
-      const core = new Core({ id, root: !agent.parent, palette, style, budget: this.budget });
-      const parent = this.cores.get(agent.parent);
+    this.scopeNow = scope;
+    const style = STYLES[s.style] ?? arc;
+    for (const [id, { role, size }] of scope.shown) {
+      const existing = this.cores.get(id);
+      if (existing && existing.role === role && existing.size === size) continue;
+      existing?.dispose();
+      const agent = this.world.agents.get(id);
+      const palette = paletteById(s.palettes[role === 'repo' ? 'repo' : this.world.modelOf(agent)]);
+      const core = new Core({ id, role, size, palette, style, budget: this.budget, light: this.light });
+      const parent = this.cores.get(agent?.parent);
       if (parent) core.position.copy(parent.position);
       this.scene.add(core.group);
       this.cores.set(id, core);
     }
     for (const [id, core] of this.cores) {
-      if (this.world.agents.has(id)) continue;
+      if (scope.shown.has(id)) continue;
       core.dispose();
       this.cores.delete(id);
       this.labels.get(id)?.remove();
       this.labels.delete(id);
     }
-    this.links.sync(this.cores, this.world);
-    this.layout();
+    if (this.shownSession !== scope.root) {
+      this.shownSession = scope.root;
+      this.frameView = true;
+    }
+    this.links.sync(scope.edges, this.cores);
+    this.layout(scope);
   }
 
-  /** Orchestrators side by side; their subagents on a ring around them; deeper ones around their parent. */
-  layout() {
-    const roots = this.world.roots();
-    const gap = 48;
-    roots.forEach((root, i) => {
-      const core = this.cores.get(root.id);
-      if (!core) return;
-      core.target.set((i - (roots.length - 1) / 2) * gap, 0, 0);
-      const place = (parentId, center, radius, depth) => {
-        const kids = this.world.children(parentId);
-        kids.forEach((kid, k) => {
-          const c = this.cores.get(kid.id);
-          if (!c) return;
-          const ring = kids.length > 9 && k % 2 ? radius * 1.35 : radius;
-          const a = (k / kids.length) * Math.PI * 2 + depth * 0.7;
-          c.target.set(center.x + Math.cos(a) * ring, center.y + Math.sin(a * 2) * 1.2 * (depth + 1), center.z + Math.sin(a) * ring);
-          if (depth < 2) place(kid.id, c.target, radius * 0.42, depth + 1);
-        });
-      };
-      place(root.id, core.target, 15 + Math.min(8, this.world.children(root.id).length * 0.6), 0);
-    });
+  /** Places ids on rings around a centre: as many as fit at `spacing`, then the next ring out. */
+  rings(ids, center, first, step, spacing, tilt) {
+    let ring = 0;
+    let at = 0;
+    while (at < ids.length) {
+      const radius = first + ring * step;
+      const fits = Math.max(3, Math.floor((Math.PI * 2 * radius) / spacing));
+      const here = ids.slice(at, at + fits);
+      here.forEach((id, k) => {
+        const core = this.cores.get(id);
+        if (!core) return;
+        const a = (k / here.length) * Math.PI * 2 + ring * 0.5 + tilt;
+        core.target.set(center.x + Math.cos(a) * radius, center.y + Math.sin(a * 2) * 1.2, center.z + Math.sin(a) * radius);
+      });
+      at += here.length;
+      ring++;
+    }
+    return first + Math.max(0, ring - 1) * step;
+  }
+
+  layout(scope) {
+    const shownKids = (id) => this.world.children(id).filter((a) => scope.shown.has(a.id)).map((a) => a.id);
+    let extent = 10;
+    if (scope.view === 'multi') {
+      this.cores.get(REPO)?.target.set(0, 0, 0);
+      const sessions = [...scope.shown].filter(([, v]) => v.role === 'root').map(([id]) => id);
+      const outer = this.rings(sessions, new THREE.Vector3(), 38, 32, 34, 0);
+      extent = outer + 14;
+      for (const id of sessions) {
+        const core = this.cores.get(id);
+        if (core) extent = Math.max(extent, outer + this.rings(shownKids(id), core.target, 10, 6, 7.5, 0.3));
+      }
+    } else if (scope.root) {
+      const core = this.cores.get(scope.root);
+      core?.target.set(0, 0, 0);
+      extent = this.rings(shownKids(scope.root), new THREE.Vector3(), 19, 10, 10, 0) + 6;
+      for (const kid of shownKids(scope.root)) {
+        const c = this.cores.get(kid);
+        if (c) this.rings(shownKids(kid), c.target, 5, 4, 4, 0.7);
+      }
+    }
+    this.extent = extent;
   }
 
   drain() {
     const fx = this.world.effects.splice(0);
+    const scope = this.scopeNow;
     for (const e of fx) {
-      const core = this.cores.get(e.a);
+      this.onEffect?.(e);
+      // The repository's results show on the session in view when the repository core is not drawn.
+      const id = e.a === REPO && scope?.view === 'session' ? scope.root : e.a;
+      const core = this.cores.get(id);
       if (e.type === 'spark' && core) {
         const n = Math.max(1, Math.round(this.settings.sparks * (1 + Math.random())));
         for (let i = 0; i < n; i++) core.spark(this.settings.sparks);
-      } else if (e.type === 'status' && core) core.status(e.kind, e.level);
+      } else if (e.type === 'status' && core && e.kind !== 'fail') core.flash(e.kind);
       else if (e.type === 'packet') {
         const to = this.cores.get(e.to);
         if (to) this.links.send(e.from ? this.cores.get(e.from) : null, to, e.size);
@@ -217,58 +313,73 @@ export class Engine {
 
   loop() {
     this.raf = requestAnimationFrame(this.loop);
+    const now = performance.now();
+    const dt = Math.min(0.1, (now - this.last) / 1000);
+    this.last = now;
     if (!this.visible || document.hidden) {
       this.world.effects.length = 0;
       return;
     }
-    const dt = Math.min(0.1, this.clock.getDelta());
     this.acc += dt;
     const cap = 1 / (this.budget?.fps ?? 30);
     if (this.acc < cap * 0.92) return;
     const step = Math.min(0.1, this.acc);
     this.acc = 0;
     this.time += step;
-    this.frame(step);
+    this.draw(step);
   }
 
-  frame(dt) {
+  draw(dt) {
     const started = performance.now();
     const s = this.settings;
     this.world.step(dt);
     this.syncCores();
-    this.layout();
     this.drain();
-    // Idle sparks: a working agent keeps "thinking" between tool calls.
+    const scope = this.scopeNow;
+    // A working agent keeps "thinking" between tool calls.
     for (const [id, core] of this.cores) {
       const a = this.world.agents.get(id);
-      if (a?.state === 'working' && Math.random() < dt * (0.6 + a.activity) * s.sparks) core.spark(0.6);
+      if (a?.state === 'working' && Math.random() < dt * (0.5 + a.activity + (a.load ?? 0)) * s.sparks) core.spark(0.6);
     }
     const energy = Math.min(1, this.world.res?.cpu ?? 0);
-    const ctx = { settings: s, energy, reduced: this.budget.reduced };
+    const motion = s.motion / MOTION_UNIT;
+    const ctx = { settings: s, energy, reduced: this.budget.reduced, motion };
     for (const [id, core] of this.cores) {
       core.position.lerp(core.target, Math.min(1, dt * 2));
-      core.update(dt, this.time, this.world.agents.get(id) ?? { state: 'ended' }, ctx);
+      let agent = this.world.agents.get(id) ?? { state: 'ended' };
+      // In the Session view the repository's failing checks show on the session.
+      const repo = this.world.agents.get(REPO);
+      if (scope.view === 'session' && id === scope.root && (repo?.failLevel ?? 0) > (agent.failLevel ?? 0)) agent = { ...agent, failLevel: repo.failLevel };
+      core.update(dt, this.time, agent, ctx);
     }
-    this.links.update(dt, this.time, this.cores, this.world, s);
-    if (this.starUniforms) {
-      this.starUniforms.uTime.value = this.time;
-      this.starUniforms.uBright.value = 0.7 + energy * 0.6;
-    }
+    this.links.update(dt, motion, this.cores, (id) => this.world.agents.get(id), s);
+    if (this.starUniforms) this.starUniforms.time.value += dt * 0.3;
 
     this.controls.autoRotate = s.autoRotate && !this.budget.reduced;
-    if (this.focus && this.cores.has(this.focus)) this.controls.target.lerp(this.cores.get(this.focus).position, Math.min(1, dt * 3));
-    else this.controls.target.lerp(new THREE.Vector3(), Math.min(1, dt * 1.5));
+    const goal = this.focus && this.cores.has(this.focus) ? this.cores.get(this.focus).position : new THREE.Vector3();
+    this.controls.target.lerp(goal, Math.min(1, dt * 2.5));
+    if (this.frameView && !this.focus) this.frameCamera(dt);
     this.controls.update(dt);
-    if (this.composer && this.bloom) {
-      this.bloom.strength = 0.6 * s.glow;
-      this.composer.render(dt);
+    if (this.pipeline) {
+      this.bloomNode.strength.value = 0.45 * s.glow;
+      this.pipeline.render();
     } else this.renderer.render(this.scene, this.camera);
     this.drawLabels();
     this.measure(dt, performance.now() - started);
   }
 
+  /** After the view changes, the camera eases back until everything fits. */
+  frameCamera(dt) {
+    const want = Math.max(30, (this.extent ?? 20) * 2.1);
+    const offset = this.camera.position.clone().sub(this.controls.target);
+    const dist = offset.length();
+    const next = dist + (want - dist) * Math.min(1, dt * 2);
+    this.camera.position.copy(this.controls.target).add(offset.setLength(next));
+    if (Math.abs(next - want) < 0.5) this.frameView = false;
+  }
+
   drawLabels() {
-    const show = this.settings.labels && this.budget.labels && this.labelLayer;
+    const show = this.settings.display === 'labels' && this.budget.labels && this.labelLayer;
     if (!show) {
       for (const l of this.labels.values()) l.style.display = 'none';
       return;
@@ -286,23 +397,23 @@ export class Engine {
         this.labelLayer.appendChild(label);
         this.labels.set(id, label);
       }
-      v.copy(core.position).add(new THREE.Vector3(0, -3.6 * core.size, 0)).project(this.camera);
+      v.copy(core.position).add(new THREE.Vector3(0, -3.8 * core.size, 0)).project(this.camera);
       if (v.z > 1) {
         label.style.display = 'none';
         continue;
       }
       label.style.display = '';
       label.style.transform = `translate(${((v.x + 1) / 2) * w}px, ${((1 - v.y) / 2) * h}px) translate(-50%, 0)`;
-      const state = a.state === 'waiting' ? (a.waitKind === 'idle' || a.waitKind === 'prompt' ? 'waiting for you' : `waiting: ${a.waitKind}`) : a.state;
-      const text = `${a.name} · ${this.world.modelOf(a)}\n${a.state === 'working' && a.tool ? a.tool : state}`;
+      const text = `${a.name}${id === REPO ? '' : ` · ${this.world.modelOf(a)}`}\n${this.world.describe(a)}`;
       if (label.textContent !== text) label.textContent = text;
       label.dataset.state = a.state;
-      label.dataset.result = a.result?.kind ?? '';
-      label.classList.toggle('root', !a.parent);
+      label.dataset.wait = a.waitKind ?? '';
+      label.dataset.fail = a.failLevel ? 'yes' : '';
+      label.classList.toggle('root', core.role !== 'sub');
     }
   }
 
-  /** FPS for the panel, and one quality level down when frames stay over budget. */
+  /** FPS for the readout, and one quality level down when frames stay over budget. */
   measure(dt, cost) {
     this.frames++;
     const now = performance.now();
@@ -324,7 +435,7 @@ export class Engine {
     cancelAnimationFrame(this.raf);
     this.observer.disconnect();
     for (const core of this.cores.values()) core.dispose();
-    this.links.dispose();
+    this.links?.dispose();
     this.controls.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();

@@ -1,10 +1,11 @@
-// Core: what the agents do, as a small event log for the Core page (plugins/core). The rika-core plugin's hooks call
+// Core: what the agents do, as a small event log for the Core page (plugins/core). The rika-ui plugin's hooks call
 // `rika hook core` on every agent event; each becomes one short JSON line in the shared state (.git/rika/core.jsonl).
 // Hooks run outside the model, so this costs no tokens. Only tool names, short labels and hashes are kept: never
 // prompts, commands or outputs.
 import { appendFileSync, closeSync, existsSync, openSync, readFileSync, readSync, statSync, writeFileSync } from 'node:fs';
 import { cpus, freemem, totalmem } from 'node:os';
 import { basename, join } from 'node:path';
+import { rememberSession } from './procs.mjs';
 import { locked, readState, stateDir, writeState } from './state.mjs';
 
 const FILE = 'core.jsonl';
@@ -15,6 +16,9 @@ const TAIL_BYTES = 65_536;
 export const KINDS = ['start', 'end', 'prompt', 'tool', 'wait', 'idle', 'msg'];
 
 const short = (id) => String(id ?? 'unknown').slice(0, 8);
+/** The repository's own core: rika's checks and tests are its tasks. */
+export const REPO = 'repo';
+const WAIT_NOTIFY_MS = 60_000;
 
 /** The model family of a model id or name: opus, sonnet, haiku, fable; null when unknown. */
 export function family(model) {
@@ -139,8 +143,51 @@ export function recordEvents(root, events) {
 export function recordHook(root, data) {
   try {
     recordEvents(root, hookEvents(data));
+    // Once per session: which process is its Claude Code, so the page can weigh what its commands cost.
+    if (data.session_id) rememberSession(root, `s-${short(data.session_id)}`);
   } catch {}
   return 0;
+}
+
+/** A rika check or test run as a task of the repository's core (`kind` check or test). Never fails the caller. */
+export function recordRepo(root, kind, label, ok) {
+  try {
+    const name = String(label).slice(0, 40);
+    recordEvents(root, [{ e: 'tool', a: REPO, k: kind, l: name, sig: hash(`${kind}:${name}`), ph: 'post', ok: ok ? 1 : 0 }]);
+  } catch {}
+}
+
+/**
+ * The agents waiting for input for over a minute (a permission prompt, or a finished turn), for the page's
+ * notifications: [{ id, name, kind, since }]. Only agents heard from in the last half hour.
+ */
+export function waitingAgents(root, now = Date.now()) {
+  const path = join(stateDir(root), FILE);
+  if (!existsSync(path)) return [];
+  const agents = new Map();
+  for (const row of readFileSync(path, 'utf8').split('\n')) {
+    if (!row) continue;
+    let item;
+    try {
+      item = JSON.parse(row);
+    } catch {
+      continue;
+    }
+    if (item.a === REPO) continue;
+    const a = agents.get(item.a) ?? { id: item.a, name: item.p ? 'subagent' : 'session', since: 0, kind: null, seen: 0, ended: false };
+    if (item.e === 'start' && item.n) a.name = item.n;
+    a.seen = item.t;
+    if (item.e === 'wait' || item.e === 'idle') {
+      if (!a.since) a.since = item.t;
+      a.kind = item.e === 'idle' ? 'idle' : item.n || 'input';
+    } else if (item.e !== 'msg') a.since = 0;
+    if (item.e === 'end') a.ended = true;
+    if (item.e === 'start') a.ended = false;
+    agents.set(item.a, a);
+  }
+  return [...agents.values()]
+    .filter((a) => !a.ended && a.since && now - a.since > WAIT_NOTIFY_MS && now - a.seen < 30 * 60_000)
+    .map(({ id, name, kind, since }) => ({ id, name, kind, since }));
 }
 
 /** The events after `after` (a sequence number), at most PAGE of them; `head` is the latest sequence number. */

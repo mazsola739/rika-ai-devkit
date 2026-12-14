@@ -1,15 +1,13 @@
 {
   "name": "rika-core",
   "private": true,
-  "description": "Core: the agents as glowing AI cores (Three.js + Svelte). Build-time only: `bun run build` writes build/core.js, which rika ui serves.",
+  "description": "Core: the agents as glowing AI cores (Three.js, WebGPU). Build-time only: `bun run build` writes build/core.js, which rika ui serves.",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build"
   },
   "devDependencies": {
-    "@sveltejs/vite-plugin-svelte": "^7.3.3",
-    "svelte": "^5.61.0",
     "three": "^0.187.0",
     "vite": "^8.4.3"
   }

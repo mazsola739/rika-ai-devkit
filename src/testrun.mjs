@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { environment } from './check.mjs';
 import { loadConfig, readJson } from './config.mjs';
+import { recordRepo } from './core.mjs';
 import { readState, writeState } from './state.mjs';
 
 const OUTPUT_LIMIT = 60_000;
@@ -104,6 +105,7 @@ export function runTests(root) {
     output: output.slice(-OUTPUT_LIMIT),
   };
   writeState(root, 'tests', run);
+  recordRepo(root, 'test', command.run, run.code === 0);
   return run;
 }
 

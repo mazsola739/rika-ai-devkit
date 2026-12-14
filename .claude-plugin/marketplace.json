@@ -46,11 +46,23 @@
     },
     {
       "name": "rika-ui",
-      "description": "/rika-ui:ui opens a local web page: start and stop servers, run checks, the task board, the agents at work.",
+      "description": "/rika-ui:ui opens a local web page: start and stop servers, run checks, the task board, the agents at work, and Core: the agents as glowing AI cores (its hooks record every agent event, at no token cost).",
       "source": "./",
       "strict": false,
       "category": "development",
-      "commands": ["./plugins/ui/commands/"]
+      "commands": ["./plugins/ui/commands/"],
+      "hooks": {
+        "SessionStart": [{ "hooks": [{ "type": "command", "command": "bun \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook core", "timeout": 5 }] }],
+        "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "bun \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook core", "timeout": 5 }] }],
+        "PreToolUse": [{ "hooks": [{ "type": "command", "command": "bun \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook core", "timeout": 5 }] }],
+        "PostToolUse": [{ "hooks": [{ "type": "command", "command": "bun \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook core", "timeout": 5 }] }],
+        "PostToolUseFailure": [{ "hooks": [{ "type": "command", "command": "bun \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook core", "timeout": 5 }] }],
+        "SubagentStart": [{ "hooks": [{ "type": "command", "command": "bun \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook core", "timeout": 5 }] }],
+        "SubagentStop": [{ "hooks": [{ "type": "command", "command": "bun \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook core", "timeout": 5 }] }],
+        "Notification": [{ "hooks": [{ "type": "command", "command": "bun \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook core", "timeout": 5 }] }],
+        "Stop": [{ "hooks": [{ "type": "command", "command": "bun \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook core", "timeout": 5 }] }],
+        "SessionEnd": [{ "hooks": [{ "type": "command", "command": "bun \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook core", "timeout": 5 }] }]
+      }
     },
     {
       "name": "rika-team",
@@ -87,25 +99,6 @@
       "category": "development",
       "mcpServers": {
         "rika": { "command": "bun", "args": ["${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs", "mcp"] }
-      }
-    },
-    {
-      "name": "rika-core",
-      "description": "Core: the agents at work as glowing AI cores on the web page (rika ui). Its hooks record what every agent and subagent does, at no token cost.",
-      "source": "./",
-      "strict": false,
-      "category": "productivity",
-      "hooks": {
-        "SessionStart": [{ "hooks": [{ "type": "command", "command": "bun \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook core", "timeout": 5 }] }],
-        "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "bun \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook core", "timeout": 5 }] }],
-        "PreToolUse": [{ "hooks": [{ "type": "command", "command": "bun \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook core", "timeout": 5 }] }],
-        "PostToolUse": [{ "hooks": [{ "type": "command", "command": "bun \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook core", "timeout": 5 }] }],
-        "PostToolUseFailure": [{ "hooks": [{ "type": "command", "command": "bun \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook core", "timeout": 5 }] }],
-        "SubagentStart": [{ "hooks": [{ "type": "command", "command": "bun \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook core", "timeout": 5 }] }],
-        "SubagentStop": [{ "hooks": [{ "type": "command", "command": "bun \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook core", "timeout": 5 }] }],
-        "Notification": [{ "hooks": [{ "type": "command", "command": "bun \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook core", "timeout": 5 }] }],
-        "Stop": [{ "hooks": [{ "type": "command", "command": "bun \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook core", "timeout": 5 }] }],
-        "SessionEnd": [{ "hooks": [{ "type": "command", "command": "bun \"${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs\" hook core", "timeout": 5 }] }]
       }
     },
     {
