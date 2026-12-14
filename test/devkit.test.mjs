@@ -476,7 +476,7 @@ describe('under Node', () => {
   const run = (root, ...args) => spawnSync(node, [rika, ...args], { cwd: root, encoding: 'utf8', env });
 
   test.skipIf(!node)('hands over to Bun where there is one', () => {
-    const plain = spawnSync(node, [rika, 'doctor'], { cwd: project({}), encoding: 'utf8' });
+    const plain = spawnSync(node, [rika, 'doctor'], { cwd: project({}), encoding: 'utf8', env: { ...process.env, RIKA_RUNTIME: '' } });
     expect(plain.stdout).toContain('ok   bun ');
   });
 
