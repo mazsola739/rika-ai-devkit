@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { batches, check, matching } from '../src/check.mjs';
 import { context } from '../src/context.mjs';
+import { family, hookEvents, readEvents, recordEvents, recordHook, recordRepo, waitingAgents } from '../src/core.mjs';
+import { claudeProcess } from '../src/procs.mjs';
 import { init, withContextHook } from '../src/init.mjs';
 import { exportsOf } from '../src/map.mjs';
 import { findRoot } from '../src/config.mjs';
@@ -520,6 +522,64 @@ describe('under Node', () => {
     const paths = ['a.ts', 'src/b.ts', 'src/x/y.tsx', 'c.txt', 'd/c.txt', 'ab.js', 'apps/web/package.json', 'docs/a.md', 'b.md', 'bun.lock', 'src'];
     for (const glob of globs)
       for (const path of paths) expect([glob, path, globToRegExp(glob).test(path)]).toEqual([glob, path, new Bun.Glob(glob).match(path)]);
+  });
+});
+
+describe('core', () => {
+  test('turns hook calls into short events, without commands or prompts', () => {
+    const [start] = hookEvents({ hook_event_name: 'SessionStart', session_id: 'abcdef123456', model: 'claude-opus-5-5' });
+    expect(start).toMatchObject({ e: 'start', a: 's-abcdef12', m: 'opus' });
+    const [tool] = hookEvents({ hook_event_name: 'PreToolUse', session_id: 'abcdef123456', agent_id: 'zz99', tool_name: 'Bash', tool_input: { command: 'bun test --secret' } });
+    expect(tool).toMatchObject({ e: 'tool', a: 'a-zz99', p: 's-abcdef12', k: 'Bash', ph: 'pre', l: 'bun test' });
+    expect(JSON.stringify(tool)).not.toContain('secret');
+    const [failed] = hookEvents({ hook_event_name: 'PostToolUseFailure', session_id: 'abcdef123456', tool_name: 'Bash', tool_input: { command: 'bun test --secret' } });
+    expect(failed).toMatchObject({ ok: 0, sig: tool.sig });
+    const sub = hookEvents({ hook_event_name: 'SubagentStart', session_id: 'abcdef123456', agent_id: 'zz99', agent_type: 'Explore' });
+    expect(sub.map((e) => e.e)).toEqual(['start', 'msg']);
+    expect(family('claude-haiku-5-5')).toBe('haiku');
+    expect(hookEvents({ hook_event_name: 'Whatever' })).toEqual([]);
+  });
+
+  test('records and reads events in order, and serves them to the page', async () => {
+    const root = project({});
+    expect(recordHook(root, { hook_event_name: 'SessionStart', session_id: 's1', model: 'sonnet' })).toBe(0);
+    recordEvents(root, [{ e: 'tool', a: 's-s1', k: 'Read', ph: 'pre' }, { e: 'bogus', a: 'x' }]);
+    const all = readEvents(root);
+    expect(all.head).toBe(2);
+    expect(all.events.map((e) => e.s)).toEqual([1, 2]);
+    expect(readEvents(root, 1).events.map((e) => e.e)).toEqual(['tool']);
+    const ui = await createUi(root, { port: 0 });
+    try {
+      const data = await fetch(`${ui.url}/core/events?after=1`).then((r) => r.json());
+      expect(data.events).toHaveLength(1);
+      expect(data.res.mem).toBeGreaterThan(0);
+      expect(data.procs).toHaveProperty('sessions');
+      expect(data.rika).toEqual({ servers: [], running: false });
+      const ingest = await fetch(`${ui.url}/core/ingest`, { method: 'POST', headers: { 'x-rika': '1' }, body: '{"e":"idle","a":"s-s1"}' });
+      expect(await ingest.json()).toEqual({ recorded: 1 });
+      expect((await fetch(`${ui.url}/core/ingest`, { method: 'POST', body: '{}' })).status).toBe(403);
+    } finally {
+      ui.close();
+    }
+  });
+
+  test('rika checks and tests are tasks of the repository core', () => {
+    const root = project({});
+    recordRepo(root, 'check', 'lint', false);
+    expect(readEvents(root).events[0]).toMatchObject({ e: 'tool', a: 'repo', k: 'check', l: 'lint', ph: 'post', ok: 0 });
+  });
+
+  test('tells which agents wait for input for over a minute', () => {
+    const root = project({});
+    recordEvents(root, [{ e: 'start', a: 's-a', n: 'orchestrator' }, { e: 'wait', a: 's-a', n: 'permission_prompt' }, { e: 'start', a: 's-b' }, { e: 'idle', a: 's-b' }, { e: 'tool', a: 's-b', k: 'Read', ph: 'pre' }]);
+    expect(waitingAgents(root, Date.now() + 61_000)).toMatchObject([{ id: 's-a', name: 'orchestrator', kind: 'permission_prompt' }]);
+    expect(waitingAgents(root)).toEqual([]);
+  });
+
+  test("finds a hook's Claude Code process past the shells", () => {
+    const table = [[10, 1, 0, 0, 'claude.exe'], [20, 10, 0, 0, 'bash.exe'], [30, 20, 0, 0, 'sh']];
+    expect(claudeProcess(table, 30)).toBe(10);
+    expect(claudeProcess(table, 99)).toBe(0);
   });
 });
 

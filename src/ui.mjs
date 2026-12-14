@@ -2,12 +2,14 @@
 // and the overview. Everything comes from rika.config.json and the shared state, read again on every request, so the
 // page shows what the agents do too (a server one of them started, a task one of them took).
 import { spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { environment } from './check.mjs';
 import { git, loadConfig } from './config.mjs';
 import { context } from './context.mjs';
+import { readEvents, recordEvents, resourceSampler, waitingAgents } from './core.mjs';
 import { serve } from './platform.mjs';
+import { processSampler } from './procs.mjs';
 import { kill, serverList, serverLog, startServer, stopServer } from './servers.mjs';
 import { archiveTasks, createTask, readArchive, readOpen, STATUSES, updateTask } from './tasks.mjs';
 import { baseBranch, branchDiff, changes } from './merge.mjs';
@@ -16,6 +18,8 @@ import { lastTests, testCommand } from './testrun.mjs';
 
 const PAGE = join(import.meta.dirname, 'ui.html');
 const RIKA = join(import.meta.dirname, '..', 'bin', 'rika.mjs');
+/** The Core page's prebuilt bundle (plugins/core, `bun run build` there). */
+const CORE_BUNDLE = join(import.meta.dirname, '..', 'plugins', 'core', 'build', 'core.js');
 const OUTPUT_LIMIT = 20000;
 export const DEFAULT_PORT = 1337; // leet
 /** The "all checks" job's key; a check's job key is its name. */
@@ -50,6 +54,21 @@ export async function createUi(root, { port = DEFAULT_PORT, tries = 20 } = {}) {
   /** check name (or ALL) -> its run */
   const jobs = new Map();
   const config = () => loadConfig(root);
+  const resources = resourceSampler();
+  const procs = processSampler(root);
+  let rika = { at: 0, value: null };
+
+  /** rika's own state for the repository core: its servers and whether a check or the tests run now (every 5 s). */
+  async function rikaSummary() {
+    if (Date.now() - rika.at < 5000 && rika.value) return rika.value;
+    rika.at = Date.now();
+    let servers = [];
+    try {
+      servers = (await serverList(root)).map((item) => ({ name: item.name, up: !!item.up }));
+    } catch {}
+    rika.value = { servers, running: [...jobs.values()].some((job) => job.running) };
+    return rika.value;
+  }
 
   function runCheck(key) {
     if (jobs.get(key)?.running) return;
@@ -104,6 +123,7 @@ export async function createUi(root, { port = DEFAULT_PORT, tries = 20 } = {}) {
       checks,
       all: view(jobs.get(ALL)),
       team: teamData(root),
+      waiting: waitingAgents(root),
       branch: git(root, ['branch', '--show-current']).trim() || null,
     };
   }
@@ -144,6 +164,19 @@ export async function createUi(root, { port = DEFAULT_PORT, tries = 20 } = {}) {
     if (url.pathname === '/') return new Response(readFileSync(PAGE), { headers: { 'content-type': 'text/html; charset=utf-8' } });
     if (url.pathname === '/status') return Response.json(await status());
     if (url.pathname === '/context') return text(context(root));
+
+    if (url.pathname === '/core/app.js') {
+      if (!existsSync(CORE_BUNDLE)) return text('The Core bundle is not built: run `bun install && bun run build` in plugins/core', 404);
+      return new Response(readFileSync(CORE_BUNDLE), { headers: { 'content-type': 'text/javascript; charset=utf-8' } });
+    }
+    if (url.pathname === '/core/events') {
+      return Response.json({ ...readEvents(root, Number(url.searchParams.get('after')) || 0), res: resources(), procs: procs.sample(), rika: await rikaSummary() });
+    }
+    if (post && url.pathname === '/core/ingest') {
+      const body = await request.text();
+      const events = body.trim().startsWith('[') ? JSON.parse(body) : body.split('\n').filter(Boolean).map((row) => JSON.parse(row));
+      return Response.json({ recorded: recordEvents(root, events) });
+    }
 
     // Branch names hold slashes (work/login), so they come as ?branch=
     const branch = url.searchParams.get('branch') ?? '';
@@ -214,6 +247,7 @@ export async function createUi(root, { port = DEFAULT_PORT, tries = 20 } = {}) {
   /** Ends the page and its check runs. Servers keep running: they are shared, Stop ends them. */
   function close() {
     for (const key of jobs.keys()) stopCheck(key);
+    procs.stop();
     server.stop();
   }
 

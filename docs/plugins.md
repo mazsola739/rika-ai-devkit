@@ -14,7 +14,7 @@ and while any of them is on, `rika` is on the agent's PATH.
 | `rika-context` | the project overview at session start; `/rika-context:map`; the `scout` agent (read-only search, answers with `path:line`); the `rika` skill (when to use which command) | SessionStart |
 | `rika-check` | `/rika-check:check [all \| <name>]`; the `validator` agent (runs the checks, reports only what failed) | none |
 | `rika-stop-check` | before an agent finishes, the checks run on the files it changed; a failure sends it back to fix them, once | Stop |
-| `rika-ui` | `/rika-ui:ui`: starts the web page and gives the address | none |
+| `rika-ui` | `/rika-ui:ui`: starts the web page and gives the address; records each agent event (no tokens, no prompts) for the Core page | SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PostToolUseFailure, SubagentStart, SubagentStop, Notification, Stop, SessionEnd |
 | `rika-team` | several sessions on one repository: file claims, `/rika-team:status`, `/rika-team:work <name>`, the `parallel-work` skill | SessionStart, PreToolUse (edits), SessionEnd |
 | `rika-tasks` | `/rika-tasks:next [id]`: take the next task and start on it; the `tasks` skill | none |
 | `rika-mcp` | the commands as MCP tools (see [MCP](mcp.md)) | none |

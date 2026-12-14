@@ -94,6 +94,10 @@
   .content { flex:1; overflow:auto; padding:16px 28px 32px; min-height:0; }
   .page { display:none; max-width:1180px; margin:0 auto; flex-direction:column; gap:20px; }
   .page.active { display:flex; }
+  #page-core { max-width:none; height:100%; }
+  .content:has(#page-core.active) { padding:0; overflow:hidden; }
+  #coreMount { position:relative; flex:1; min-height:480px; height:100%; background:#05080f; }
+  #coreMount .core-missing { position:absolute; inset:0; display:grid; place-items:center; color:#8fb3d1; font-size:13px; padding:24px; text-align:center; }
 
   /* Cards, tables, badges, buttons */
   .stats { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:14px; }
@@ -290,6 +294,7 @@
       <a href="#tests" data-page="tests"><svg class="icon" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7 15h10"/></svg>Tests<span class="count" id="navTests" hidden></span></a>
       <a href="#changes" data-page="changes"><svg class="icon" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="12" r="2.2"/><path d="M6 8.2v7.6M8 6.8c5 .5 8 2 9.2 3.4M8 17.2c5-.5 8-2 9.2-3.4"/></svg>Changes<span class="count" id="navChanges" hidden></span></a>
       <a href="#agents" data-page="agents"><svg class="icon" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.5.8 2.6 2.5 3 5.2"/></svg>Agents<span class="count" id="navAgents" hidden></span></a>
+      <a href="#core" data-page="core"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3a9 9 0 0 1 9 9M12 21a9 9 0 0 1-9-9"/><path d="M5.5 6.5A9 9 0 0 1 9 3.6M18.5 17.5a9 9 0 0 1-3.5 2.9"/></svg>Core</a>
       <a href="#project" data-page="project"><svg class="icon" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>Project overview</a>
     </nav>
     <div class="theme" id="theme" role="radiogroup" aria-label="Theme">
@@ -371,6 +376,10 @@
           <div class="card-head"><h2>Worktrees</h2><span class="hint"><code>rika work start &lt;name&gt;</code> gives an agent its own folder, branch and ports</span></div>
           <div id="worktrees"></div>
         </div>
+      </section>
+
+      <section class="page" id="page-core">
+        <div id="coreMount"></div>
       </section>
 
       <section class="page" id="page-project">
@@ -471,6 +480,7 @@ const PAGES = {
   tests: { title: 'Tests', sub: () => 'The last test run: only what failed, with the place and the reason. Agents read the same with rika test --failed.' },
   changes: { title: 'Changes', sub: () => `The work of each worktree against ${state.changes?.base ?? 'the base branch'}. Merge runs the checks first and stops on any conflict.` },
   agents: { title: 'Agents', sub: () => 'Sessions working on this repository, the files they claimed, and their worktrees.' },
+  core: { title: 'Core', sub: () => 'The agents at work: each one a core in its model\'s colours, its tools, results and messages as light.' },
   project: { title: 'Project overview', sub: () => 'The rika context output, injected into every new agent session.' },
 };
 let page = 'dashboard';
@@ -482,6 +492,31 @@ function showPage() {
   $('pageSub').textContent = PAGES[page].sub();
   $('pageActions').replaceChildren(...(page === 'tasks' ? [archiveButton()] : []), notifyButton());
   if (page === 'project') loadContext();
+  showCore(page === 'core');
+}
+
+/* ---------- Core: the visualization bundle loads only when its page is first opened ---------- */
+let core = null;
+let coreLoading = false;
+function showCore(visible) {
+  if (core) return core.setVisible(visible);
+  if (!visible || coreLoading) return;
+  coreLoading = true;
+  // The demo site has the bundle inline and runs it on the simulator.
+  if (window.RikaCore) {
+    core = window.RikaCore.mount($('coreMount'), { endpoint: '/core/events', demo: !!window.RIKA_DEMO });
+    return core.setVisible(page === 'core');
+  }
+  const script = el('script', { src: '/core/app.js' });
+  script.onload = () => {
+    core = window.RikaCore.mount($('coreMount'), { endpoint: '/core/events' });
+    core.setVisible(page === 'core');
+  };
+  script.onerror = () => {
+    coreLoading = false;
+    $('coreMount').replaceChildren(el('div', { className: 'core-missing', textContent: 'The Core bundle is not built: run bun install && bun run build in plugins/core.' }));
+  };
+  document.body.append(script);
 }
 window.addEventListener('hashchange', showPage);
 
@@ -1012,6 +1047,11 @@ function watch(before, after) {
   for (const s of after.servers) {
     const was = before.servers.find((x) => x.name === s.name);
     if (was?.up && !s.up && !s.started) notify(`Server stopped: ${s.name}`, s.problem ?? 'It no longer answers on its ports.');
+  }
+  // An agent waiting for input for over a minute (from the Core event log), once per wait.
+  for (const w of after.waiting ?? []) {
+    if ((before.waiting ?? []).some((x) => x.id === w.id && x.since === w.since)) continue;
+    notify(w.kind === 'idle' ? `${w.name} is waiting for you` : `${w.name} asks for permission`, 'For over a minute now.');
   }
 }
 function watchTasks(before, after) {
