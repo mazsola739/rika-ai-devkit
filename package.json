@@ -1,9 +1,9 @@
 {
   "name": "rika-ai-devkit",
-  "version": "0.1.3",
+  "version": "0.2.0",
   "description": "Rika AI Dev Kit: developer tools for AI coding agents: project overview, checks, a local web page, and several AI agents working side by side on one repository",
   "license": "MIT",
-  "keywords": ["ai", "agents", "ai-agents", "devkit", "mcp", "mcp-server", "claude-code-plugin", "git-worktree", "multi-agent", "claude-code", "developer-tools", "pre-commit", "worktree", "bun"],
+  "keywords": ["ai", "agents", "ai-agents", "devkit", "mcp", "mcp-server", "claude-code-plugin", "git-worktree", "multi-agent", "claude-code", "developer-tools", "pre-commit", "worktree", "nodejs", "bun"],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/mazsola739/rika-ai-devkit.git"
@@ -26,6 +26,6 @@
     "test": "bun test"
   },
   "engines": {
-    "bun": ">=1.4"
+    "node": ">=20.11"
   }
 }

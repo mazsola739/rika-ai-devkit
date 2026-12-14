@@ -17,5 +17,5 @@ several agents work on one repository without overwriting each other. It also ha
 | [Troubleshooting](troubleshooting.md) | `rika doctor` and the common problems |
 | [Plan](plan.md) | what is built and what is next |
 
-Needs [Bun](https://bun.sh) 1.4 or newer and git. The project itself can be any stack: checks, tests and servers are
+Needs [Node](https://nodejs.org) 20.11 or newer, or [Bun](https://bun.sh), and git. The plugins call `node`. The project itself can be any stack: checks, tests and servers are
 plain commands. No dependencies. MIT license.

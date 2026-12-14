@@ -3,7 +3,7 @@ name: rika
 description: The rika command for this project - project overview, file map with exports, checks, servers, worktrees, tasks. Use before exploring an unfamiliar folder, before starting a dev server, and to run the project's checks.
 ---
 
-`rika` is on the PATH while a rika plugin is on (if not: `bun "${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs"`). Its output is
+`rika` is on the PATH while a rika plugin is on (if not: `node "${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs"`). Its output is
 short on purpose; prefer it to reading many files.
 
 | Command | Use it for |

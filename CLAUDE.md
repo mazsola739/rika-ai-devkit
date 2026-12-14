@@ -7,7 +7,7 @@ AI-friendly developer tools, shared between projects. Usage is in `README.md`, t
   `plugins/` and `.claude-plugin/marketplace.json` (the Claude Code plugins; each can be turned on alone),
   `test/` (`bun test`), `site/` (the website and the demo; `bun site/build.mjs`).
 - Every plugin's source is the repository root, so all of them run the same `bin/rika.mjs`.
-- No dependencies; Bun and git only. Command output stays short, an agent reads it.
+- No dependencies; git, and Node or Bun. Command output stays short, an agent reads it.
 - `init` never overwrites a project's file.
 - The repo is English (docs, code, commits).
 - When a piece of work is done and `bun test` passes, commit it and push to `main`; no need to ask first.

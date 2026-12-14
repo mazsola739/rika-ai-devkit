@@ -20,3 +20,8 @@ jobs:
       - run: git config --global user.name ci && git config --global user.email ci@example.com
       - run: bun test
       - run: bun bin/rika.mjs doctor
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20.11'
+      - env: { RIKA_RUNTIME: node }
+        run: node bin/rika.mjs doctor && node bin/rika.mjs context && node bin/rika.mjs test

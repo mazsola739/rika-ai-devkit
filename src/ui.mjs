@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { environment } from './check.mjs';
 import { git, loadConfig } from './config.mjs';
 import { context } from './context.mjs';
+import { serve } from './platform.mjs';
 import { kill, serverList, serverLog, startServer, stopServer } from './servers.mjs';
 import { archiveTasks, createTask, readArchive, readOpen, STATUSES, updateTask } from './tasks.mjs';
 import { baseBranch, branchDiff, changes } from './merge.mjs';
@@ -45,7 +46,7 @@ function resultIn(output, name) {
   return null;
 }
 
-export function createUi(root, { port = DEFAULT_PORT, tries = 20 } = {}) {
+export async function createUi(root, { port = DEFAULT_PORT, tries = 20 } = {}) {
   /** check name (or ALL) -> its run */
   const jobs = new Map();
   const config = () => loadConfig(root);
@@ -204,7 +205,7 @@ export function createUi(root, { port = DEFAULT_PORT, tries = 20 } = {}) {
   let server;
   for (let attempt = 0; !server; attempt++) {
     try {
-      server = Bun.serve({ hostname: '127.0.0.1', port: port + attempt, fetch: fetchSafe });
+      server = await serve(port && port + attempt, fetchSafe);
     } catch (error) {
       if (attempt + 1 >= tries || port === 0) throw error;
     }
@@ -213,18 +214,18 @@ export function createUi(root, { port = DEFAULT_PORT, tries = 20 } = {}) {
   /** Ends the page and its check runs. Servers keep running: they are shared, Stop ends them. */
   function close() {
     for (const key of jobs.keys()) stopCheck(key);
-    server.stop(true);
+    server.stop();
   }
 
   return { url: `http://localhost:${server.port}`, port: server.port, close };
 }
 
 /** The command: serves until stopped, opens the browser when started from a terminal. */
-export function ui(root, args) {
+export async function ui(root, args) {
   const at = args.indexOf('--port');
   const port = at >= 0 ? Number(args[at + 1]) : DEFAULT_PORT;
   if (!Number.isInteger(port) || port < 0) throw new Error('--port needs a number');
-  const page = createUi(root, { port });
+  const page = await createUi(root, { port });
   console.log(`rika ui: ${page.url} (Ctrl+C stops the page; servers keep running until stopped)`);
   if (process.stdout.isTTY && !args.includes('--no-open')) {
     const [cmd, ...rest] =

@@ -18,6 +18,11 @@ import { createTask, takeTask, taskCli } from '../src/tasks.mjs';
 import { claim, sessionEnd, sessionStart, teamCli, teamSummary } from '../src/team.mjs';
 import { createUi } from '../src/ui.mjs';
 import { portOffset, workDone, workList, workStart } from '../src/work.mjs';
+import { globToRegExp } from '../src/platform.mjs';
+import { publicLinks } from '../src/servers.mjs';
+import { packageManager } from '../src/runner.mjs';
+import { parseResults } from '../src/testrun.mjs';
+import { loadConfig } from '../src/config.mjs';
 
 const made = [];
 afterAll(() => {
@@ -116,16 +121,16 @@ describe('ui', () => {
       await Bun.sleep(100);
     }
   }
-  function page(files) {
+  async function page(files) {
     const root = project(files);
-    const ui = createUi(root, { port: 0 });
+    const ui = await createUi(root, { port: 0 });
     const call = (path, post = true) =>
       fetch(`${ui.url}${path}`, post ? { method: 'POST', headers: { 'x-rika': '1' } } : {}).then((r) => r.json());
     return { ui, call, status: () => call('/status', false) };
   }
 
   test('answers only its own page', async () => {
-    const { ui } = page({});
+    const { ui } = await page({});
     expect((await fetch(`${ui.url}/checks/run`, { method: 'POST' })).status).toBe(403);
     expect((await fetch(`${ui.url}/status`, { headers: { host: 'evil.example' } })).status).toBe(403);
     expect((await fetch(`${ui.url}/status`)).status).toBe(200);
@@ -138,7 +143,7 @@ describe('ui', () => {
       { name: 'bad', run: 'echo broken && exit 1' },
       { name: 'format', run: 'exit 1', fix: true },
     ];
-    const { ui, call, status } = page({ 'rika.config.json': JSON.stringify({ checks }), 'a.txt': 'x' });
+    const { ui, call, status } = await page({ 'rika.config.json': JSON.stringify({ checks }), 'a.txt': 'x' });
     await call(`/check/${encodeURIComponent('good one')}/run`);
     await call('/check/bad/run');
     const done = await until(status, (s) => s.checks.slice(0, 2).every((c) => c.code !== null));
@@ -151,7 +156,7 @@ describe('ui', () => {
     const port = free();
     const servers = [{ name: 'web', run: 'bun serve.js', ports: [port] }];
     const serve = `Bun.serve({ hostname: '127.0.0.1', port: ${port}, fetch: () => new Response('hi') }); require('fs').writeSync(1, 'listening\\n');`;
-    const { ui, call, status } = page({ 'rika.config.json': JSON.stringify({ servers }), 'serve.js': serve });
+    const { ui, call, status } = await page({ 'rika.config.json': JSON.stringify({ servers }), 'serve.js': serve });
     try {
       await call('/server/web/start');
       await until(status, (s) => s.servers[0].up);
@@ -464,21 +469,86 @@ describe('init', () => {
   });
 });
 
-describe('the command under Node', () => {
+describe('under Node', () => {
   const rika = join(import.meta.dirname, '..', 'bin', 'rika.mjs');
   const node = Bun.which('node');
-  // Without Node there is nothing to try; with Bun in Node's own folder, Bun cannot be hidden.
-  const bunBeside = node && Bun.which('bun', { PATH: dirname(node) });
+  const env = { ...process.env, RIKA_RUNTIME: 'node' };
+  const run = (root, ...args) => spawnSync(node, [rika, ...args], { cwd: root, encoding: 'utf8', env });
 
-  test.skipIf(!node)('hands over to Bun', () => {
-    const run = spawnSync(node, [rika], { encoding: 'utf8' });
-    expect(run.status).toBe(0);
-    expect(run.stdout).toContain('Usage: rika <command>');
+  test.skipIf(!node)('hands over to Bun where there is one', () => {
+    const plain = spawnSync(node, [rika, 'doctor'], { cwd: project({}), encoding: 'utf8' });
+    expect(plain.stdout).toContain('ok   bun ');
   });
 
-  test.skipIf(!node || bunBeside)('says how to get Bun when it is missing', () => {
-    const run = spawnSync(node, [rika, 'context'], { encoding: 'utf8', env: { PATH: dirname(node) } });
-    expect(run.status).toBe(1);
-    expect(run.stderr).toContain('npm install -g bun');
+  test.skipIf(!node)('the commands work without Bun running them', () => {
+    const root = project({
+      'package.json': '{ "name": "n", "workspaces": ["apps/*"] }',
+      'apps/web/package.json': '{}',
+      'rika.config.json': JSON.stringify({ checks: [{ name: 'ok', files: '**/*.txt', run: 'exit 0' }] }),
+      'a.txt': 'x',
+    });
+    expect(run(root, 'context').stdout).toContain('Workspaces: apps/web/');
+    expect(run(root, 'check', '--all').stdout).toContain('ok: ok');
+    expect(run(root, 'doctor').stdout).toContain('node ');
+    expect(run(root, 'team').stdout).toContain('No live agent sessions.');
   });
+
+  test.skipIf(!node)('the web page is served', async () => {
+    const root = project({});
+    const child = Bun.spawn([node, rika, 'ui', '--port', '0', '--no-open'], { cwd: root, env, stdout: 'pipe' });
+    try {
+      const { value } = await child.stdout.getReader().read();
+      const url = new TextDecoder().decode(value).match(/http:\/\/localhost:\d+/)[0];
+      expect((await fetch(`${url}/status`)).status).toBe(200);
+      expect((await fetch(`${url}/checks/run`, { method: 'POST' })).status).toBe(403);
+    } finally {
+      child.kill();
+    }
+  });
+
+  test('init speaks the project’s package manager', () => {
+    const root = project({ 'package.json': '{ "scripts": { "test": "x" } }', 'package-lock.json': '{}' });
+    expect(packageManager(root)).toBe('npm');
+    init(root);
+    expect(readFileSync(join(root, '.githooks/pre-commit'), 'utf8')).toContain('exec npx --no-install rika check');
+    expect(readFileSync(join(root, 'AGENTS.md'), 'utf8')).not.toContain('bun run');
+    expect(JSON.parse(readFileSync(join(root, 'rika.config.json'), 'utf8')).commands.test).toBe('npm run test');
+  });
+
+  test('globs match like Bun.Glob', () => {
+    const globs = ['**/*.ts', '*.txt', 'src/**', '**/*.{ts,tsx}', 'a?.js', 'apps/*/package.json', '**/[ab].md', 'bun.lock'];
+    const paths = ['a.ts', 'src/b.ts', 'src/x/y.tsx', 'c.txt', 'd/c.txt', 'ab.js', 'apps/web/package.json', 'docs/a.md', 'b.md', 'bun.lock', 'src'];
+    for (const glob of globs)
+      for (const path of paths) expect([glob, path, globToRegExp(glob).test(path)]).toEqual([glob, path, new Bun.Glob(glob).match(path)]);
+  });
+});
+
+describe('tunnel, test groups, worktree warning', () => {
+  test('finds a tunnel’s public address and nothing else', () => {
+    const log = 'see https://developers.cloudflare.com/x and https://api.trycloudflare.com\n|  https://two-words.trycloudflare.com  |\nhttp://localhost:5173';
+    expect(publicLinks(log)).toEqual(['https://two-words.trycloudflare.com']);
+    const root = project({ 'rika.config.json': '{ "servers": [{ "name": "phone", "tunnel": 5173 }] }' });
+    expect(command(root, loadConfig(root).servers[0])).toBe('cloudflared tunnel --url http://localhost:5173');
+  });
+
+  test('groups the results by file and module', () => {
+    const groups = parseResults('a.test.ts:\n(pass) adds [1ms]\n(skip) later\ntest rules::deal ... FAILED\ntest rules::shuffle ... ok');
+    expect(groups.map((g) => [g.name, g.passed, g.failed, g.skipped])).toEqual([['rules', 1, 1, 0], ['a.test.ts', 1, 0, 1]]);
+  });
+
+  test('warns once when another worktree edits the same file', () => {
+    const root = project({ 'a.ts': '' });
+    git(root, 'add', '-A');
+    git(root, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'start');
+    workStart(root, 'other');
+    const other = `${root}.other`;
+    made.push(other);
+    const warnings = [];
+    const warn = (text) => warnings.push(text);
+    expect(claim(other, 'one', 'a.ts', { warn })).toBeNull();
+    expect(claim(root, 'two', 'a.ts', { warn })).toBeNull();
+    expect(claim(root, 'two', 'a.ts', { warn })).toBeNull();
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('work/other');
+  }, 30000);
 });

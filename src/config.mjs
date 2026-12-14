@@ -31,7 +31,10 @@ export function loadConfig(root) {
     commands: config.commands ?? {},
     skip: config.skip ?? [],
     checks: config.checks ?? [],
-    servers: config.servers ?? [],
+    // "tunnel": <port> alone is a public address for that port, through cloudflared.
+    servers: (config.servers ?? []).map((item) =>
+      item.tunnel && !item.run ? { ...item, run: 'cloudflared tunnel --url http://localhost:{target}' } : item,
+    ),
     team: config.team ?? {},
     tasks: config.tasks,
     test: config.test,

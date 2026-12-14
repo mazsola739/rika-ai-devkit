@@ -2,7 +2,8 @@
 // detached, with its log and pid in the shared state, so whoever comes next sees it running and uses it instead of
 // starting a second one. `{port}` (the first port) and `{port1}`, `{port2}` … in "run" become this worktree's ports.
 import { execSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, writeFileSync } from 'node:fs';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { createConnection } from 'node:net';
 import { join } from 'node:path';
 import { environment } from './check.mjs';
@@ -10,7 +11,26 @@ import { CONFIG_FILE, loadConfig } from './config.mjs';
 import { pathKey, readState, stateDir, updateState } from './state.mjs';
 import { portOffset, portsOf } from './work.mjs';
 
+const SUPERVISE = join(import.meta.dirname, 'supervise.mjs');
 const LOG_LIMIT = 20000;
+/** A tunnel prints its address when it starts, so the start of the log is enough. */
+const LOG_HEAD = 64 * 1024;
+const PUBLIC_LINK =
+  /https:\/\/(?!api\.)[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:trycloudflare\.com|ngrok-free\.app|ngrok-free\.dev|ngrok\.app|ngrok\.io|loca\.lt|devtunnels\.ms|lhr\.life|serveo\.net|ts\.net)(?![a-z0-9.-])[^\s"'<>|)\]]*/gi;
+
+/** The public addresses a tunnel printed. */
+export const publicLinks = (text) => [...new Set(text.match(PUBLIC_LINK) ?? [])];
+
+function logHead(path) {
+  if (!existsSync(path)) return '';
+  const file = openSync(path, 'r');
+  try {
+    const buffer = Buffer.alloc(LOG_HEAD);
+    return buffer.toString('utf8', 0, readSync(file, buffer, 0, LOG_HEAD, 0));
+  } finally {
+    closeSync(file);
+  }
+}
 
 /** Ends a process and everything it started. */
 export function kill(pid) {
@@ -75,16 +95,19 @@ function find(root, name) {
 /** The command with this worktree's ports filled in. */
 export function command(root, item) {
   const ports = portsOf(root, item);
-  return item.run.replace(/\{port(\d*)\}/g, (all, n) => String(ports[Number(n || 0)] ?? all));
+  const run = item.run.replaceAll('{target}', () => String(Number(item.tunnel) + portOffset(root)));
+  return run.replace(/\{port(\d*)\}/g, (all, n) => String(ports[Number(n || 0)] ?? all));
 }
 
 export async function serverStatus(root, item) {
   const ports = await Promise.all(portsOf(root, item).map(async (port) => ({ port, open: await portOpen(port) })));
   const record = readState(root, 'servers', {})[id(root, item.name)];
   const started = !!record && alive(record.pid);
-  const up = ports.length ? ports.every((p) => p.open) : started;
+  const links = started ? publicLinks(logHead(logFile(root, item.name))) : [];
+  // A tunnel is up once it has said its address.
+  const up = item.tunnel ? links.length > 0 : ports.length ? ports.every((p) => p.open) : started;
   const problem = record && !started && !up ? 'Exited. See the log.' : null;
-  return { name: item.name, run: command(root, item), cwd: item.cwd ?? null, ports, started, up, problem };
+  return { name: item.name, run: command(root, item), cwd: item.cwd ?? null, ports, started, up, links, problem };
 }
 
 export const serverList = (root) =>
@@ -102,17 +125,13 @@ export function startServer(root, name) {
   mkdirSync(join(stateDir(root), 'logs'), { recursive: true });
   const log = logFile(root, name);
   writeFileSync(log, '');
-  // It outlives the page or the agent that started it; it is shared until someone stops it. The shell opens the log
-  // itself: on Windows a handle given in stdio does not reach the programs the shell starts. Windows needs no
-  // `detached` to outlive the parent, and with it a Bun program's output is lost.
-  const child = spawn(`${command(root, item)} > "${log}" 2>&1`, {
-    cwd: join(root, item.cwd ?? '.'),
-    env,
-    shell: true,
-    detached: process.platform !== 'win32',
-    windowsHide: true,
-    stdio: 'ignore',
-  });
+  // It outlives the page or the agent that started it; it is shared until someone stops it. On Windows that takes a
+  // process of its own (supervise.mjs); elsewhere a detached shell that writes the log itself.
+  const options = { cwd: join(root, item.cwd ?? '.'), detached: true, windowsHide: true, stdio: 'ignore' };
+  const child =
+    process.platform === 'win32'
+      ? spawn(process.execPath, [SUPERVISE], { ...options, env: { ...env, RIKA_RUN: command(root, item), RIKA_LOG: log } })
+      : spawn(`(${command(root, item)}) > "${log}" 2>&1`, { ...options, env, shell: true });
   child.unref();
   updateState(root, 'servers', {}, (list) => {
     list[id(root, name)] = { pid: child.pid, started: new Date().toISOString() };
@@ -135,8 +154,10 @@ export function serverLog(root, name) {
   return existsSync(path) ? readFileSync(path, 'utf8').slice(-LOG_LIMIT) : '';
 }
 
-const address = (status) =>
-  status.ports.length ? status.ports.map((p) => `http://localhost:${p.port}`).join(' ') : `pid running`;
+const address = (status) => {
+  const all = [...status.links, ...status.ports.map((p) => `http://localhost:${p.port}`)];
+  return all.length ? all.join(' ') : 'pid running';
+};
 
 /** Starts the server unless it runs already, waits until its ports answer and prints its address. */
 export async function ensureServer(root, name, { timeout = 60_000 } = {}) {
@@ -150,10 +171,10 @@ export async function ensureServer(root, name, { timeout = 60_000 } = {}) {
     if (status.up) return `${name}: started at ${address(status)}`;
     if (!status.started && !status.ports.some((p) => p.open)) break;
     if (Date.now() > end) break;
-    await Bun.sleep(250);
+    await sleep(250);
   }
   const tail = serverLog(root, name).trimEnd().split('\n').slice(-20).join('\n');
-  throw new Error(`${name} did not come up: ${status.started ? 'still waiting for its ports' : 'it exited'}\n${tail}`);
+  throw new Error(`${name} did not come up: ${status.started ? (item.tunnel ? 'no public address yet' : 'still waiting for its ports') : 'it exited'}\n${tail}`);
 }
 
 export async function serverCli(root, [action, name]) {
@@ -161,7 +182,7 @@ export async function serverCli(root, [action, name]) {
     const list = await serverList(root);
     if (!list.length) return `No servers: add "servers" to ${CONFIG_FILE}.`;
     return list
-      .map((s) => `${s.name}: ${s.up ? 'running' : s.started ? 'starting' : 'stopped'}${s.ports.length ? ` ${s.ports.map((p) => `:${p.port}${p.open ? '' : ' down'}`).join(' ')}` : ''} · ${s.run}`)
+      .map((s) => `${s.name}: ${s.up ? 'running' : s.started ? 'starting' : 'stopped'}${s.ports.length ? ` ${s.ports.map((p) => `:${p.port}${p.open ? '' : ' down'}`).join(' ')}` : ''}${s.links.map((link) => ` ${link}`).join('')} · ${s.run}`)
       .join('\n');
   }
   if (!name) throw new Error(`usage: rika server ${action} <name>`);

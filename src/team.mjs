@@ -4,6 +4,7 @@
 import { git } from './config.mjs';
 import { conflictReport } from './merge.mjs';
 import { readNotes } from './notes.mjs';
+import { globToRegExp } from './platform.mjs';
 import { pathKey as key, readState, repoPath, updateState } from './state.mjs';
 import { worktrees } from './work.mjs';
 
@@ -50,10 +51,10 @@ export function sessionEnd(root, session) {
  * An `exclusive` file (globs: lock files, migrations) is one session's at a time in every worktree, since two
  * versions of it cannot be merged.
  */
-export function claim(root, session, file, { mode = 'block', exclusive = [] } = {}) {
+export function claim(root, session, file, { mode = 'block', exclusive = [], warn } = {}) {
   const path = repoPath(root, file);
   if (path === null || mode === 'off') return null;
-  const everywhere = exclusive.some((glob) => new Bun.Glob(glob).match(path));
+  const everywhere = exclusive.some((glob) => globToRegExp(glob).test(path));
   return updateState(root, 'team', emptyTeam(), (team) => {
     prune(team);
     touch(team, session, root);
@@ -73,7 +74,15 @@ export function claim(root, session, file, { mode = 'block', exclusive = [] } = 
     }
     const mine = team.claims.find((item) => item.path === path && key(item.root) === key(root) && item.session === session);
     if (mine) mine.at = new Date().toISOString();
-    else team.claims.push({ session, root, path, at: new Date().toISOString() });
+    else {
+      team.claims.push({ session, root, path, at: new Date().toISOString() });
+      // Said once, at the first edit: another worktree changes the same file, so the two meet at the merge.
+      const elsewhere = team.claims.find((item) => item.path === path && key(item.root) !== key(root) && item.session !== session);
+      if (elsewhere) {
+        const branch = team.sessions[elsewhere.session].branch;
+        warn?.(`Heads up: ${path} is also being edited by another agent on ${branch}, in ${elsewhere.root}. The edit goes on; keep the change small and check \`rika work conflicts\` before merging.`);
+      }
+    }
     return null;
   });
 }

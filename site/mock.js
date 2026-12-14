@@ -63,6 +63,10 @@
         code: 1,
         passed: 41,
         failed: 1,
+        groups: [
+          { name: 'src/question.test.ts', passed: 2, failed: 1, skipped: 0, tests: [{ name: 'question > asks something', status: 'passed' }, { name: 'question > mentions towels', status: 'passed' }, { name: 'question > six by nine is forty-two', status: 'failed' }] },
+          { name: 'src/answer.test.ts', passed: 2, failed: 0, skipped: 1, tests: [{ name: 'answer > is 42', status: 'passed' }, { name: 'answer > is memoized', status: 'passed' }, { name: 'answer > waits 7.5 million years', status: 'skipped' }] },
+        ],
         failures: [
           {
             name: 'question > six by nine is forty-two',

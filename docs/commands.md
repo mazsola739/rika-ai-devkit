@@ -9,7 +9,7 @@ Output is short on purpose: an agent reads it. A failing command exits with a no
 |---|---|
 | `rika context` | the project overview an agent gets at session start: name, commands, docs and the sections of big pages, git state, other live agent sessions, conflicts, notes, open tasks |
 | `rika map <folder\|file>…` | one line per file with its exported names (TypeScript, JavaScript, Rust); cheaper than opening the files. Skips `node_modules`, `dist`, `build`, `coverage`, `target` and the `skip` folders |
-| `rika doctor` | bun and git versions, the repository, the config, the pre-commit hook, the shared state folder, the test command. `FAIL` lines exit 1 |
+| `rika doctor` | Node or Bun and git versions, the repository, the config, the pre-commit hook, the shared state folder, the test command. `FAIL` lines exit 1 |
 
 ## Checks and tests
 

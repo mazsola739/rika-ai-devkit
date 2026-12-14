@@ -2,23 +2,23 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { CONFIG_FILE, readJson } from './config.mjs';
+import { packageManager, rikaCommand, runScript } from './runner.mjs';
 
 const TEMPLATES = join(import.meta.dirname, '..', 'templates');
-const HOOK = '#!/bin/sh\n# Checks for the staged files (rika.config.json).\nexec bun run --silent rika check\n';
-const CONTEXT_COMMAND = 'bun run --silent rika context';
 const SCRIPT_FILES = '**/*.{ts,tsx,js,jsx,mjs,cjs}';
 
 /** A first rika.config.json, from the project's package.json scripts and Cargo.toml. */
 export function guessConfig(root) {
   const pkg = readJson(join(root, 'package.json'));
   const scripts = pkg?.scripts ?? {};
+  const manager = packageManager(root);
   const commands = {};
   const checks = [];
   for (const name of ['dev', 'start', 'build', 'typecheck', 'lint', 'test']) {
-    if (scripts[name]) commands[name] = `bun run ${name}`;
+    if (scripts[name]) commands[name] = runScript(manager, name);
   }
   for (const name of ['typecheck', 'lint', 'test']) {
-    if (scripts[name]) checks.push({ name, files: SCRIPT_FILES, run: `bun run --silent ${name}` });
+    if (scripts[name]) checks.push({ name, files: SCRIPT_FILES, run: runScript(manager, name, { quiet: true }) });
   }
   if (existsSync(join(root, 'Cargo.toml'))) {
     commands.test ??= 'cargo test';
@@ -28,19 +28,23 @@ export function guessConfig(root) {
     );
   }
   // Ports are unknown here; with them the web page sees a server that is up and links to it.
-  const servers = ['dev', 'start'].filter((name) => scripts[name]).map((name) => ({ name, run: `bun run ${name}`, ports: [] }));
+  const servers = ['dev', 'start'].filter((name) => scripts[name]).map((name) => ({ name, run: runScript(manager, name), ports: [] }));
   return { name: pkg?.name ?? basename(root), commands, skip: [], checks, servers: servers.slice(0, 1) };
 }
 
 /** Adds the session-start hook to the settings, keeping everything already there. Null when it is there. */
-export function withContextHook(settings) {
+export function withContextHook(settings, command = 'bun run --silent rika context') {
   if (JSON.stringify(settings.hooks?.SessionStart ?? []).includes('rika context')) return null;
-  const entry = { matcher: 'startup|resume|clear|compact', hooks: [{ type: 'command', command: CONTEXT_COMMAND }] };
+  const entry = { matcher: 'startup|resume|clear|compact', hooks: [{ type: 'command', command }] };
   return { ...settings, hooks: { ...settings.hooks, SessionStart: [...(settings.hooks?.SessionStart ?? []), entry] } };
 }
 
 export function init(root) {
   const done = [];
+  const manager = packageManager(root);
+  const rika = rikaCommand(manager, { quiet: true });
+  // The templates say "bun run rika"; a project on another package manager gets its own way of calling it.
+  const template = (...path) => readFileSync(join(TEMPLATES, ...path), 'utf8').replaceAll('bun run rika', rikaCommand(manager));
   const write = (path, text) => {
     const full = join(root, path);
     mkdirSync(dirname(full), { recursive: true });
@@ -53,20 +57,20 @@ export function init(root) {
   };
 
   create(CONFIG_FILE, `${JSON.stringify(guessConfig(root), null, 2)}\n`);
-  create('.githooks/pre-commit', HOOK);
+  create('.githooks/pre-commit', `#!/bin/sh\n# Checks for the staged files (rika.config.json).\nexec ${rika} check\n`);
   // A hook checked out with Windows line endings does not start.
   create('.githooks/.gitattributes', '* text eol=lf\n');
   // Codex, Cursor, Copilot, Gemini and others read AGENTS.md; Claude Code gets the same from the plugins.
   if (existsSync(join(root, 'AGENTS.md'))) {
     done.push(`skipped  AGENTS.md (exists; the kit's part to copy in: ${join(TEMPLATES, 'AGENTS.md')})`);
-  } else create('AGENTS.md', readFileSync(join(TEMPLATES, 'AGENTS.md'), 'utf8'));
+  } else create('AGENTS.md', template('AGENTS.md'));
   for (const agent of ['scout', 'validator']) {
-    create(`.claude/agents/${agent}.md`, readFileSync(join(TEMPLATES, 'agents', `${agent}.md`), 'utf8'));
+    create(`.claude/agents/${agent}.md`, template('agents', `${agent}.md`));
   }
 
   const settingsPath = '.claude/settings.json';
   const existed = existsSync(join(root, settingsPath));
-  const settings = withContextHook(readJson(join(root, settingsPath)) ?? {});
+  const settings = withContextHook(readJson(join(root, settingsPath)) ?? {}, `${rika} context`);
   if (settings) {
     write(settingsPath, `${JSON.stringify(settings, null, 2)}\n`);
     done.push(`${existed ? 'updated' : 'created'}  ${settingsPath}`);

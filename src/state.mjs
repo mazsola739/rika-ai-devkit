@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { git } from './config.mjs';
+import { sleepSync } from './platform.mjs';
 
 const LOCK_STALE_MS = 10_000;
 
@@ -59,7 +60,7 @@ export function locked(root, change) {
         if (Date.now() - statSync(lock).mtimeMs > LOCK_STALE_MS) rmSync(lock, { recursive: true, force: true });
       } catch {}
       if (Date.now() > end) throw new Error(`the rika lock is busy: ${lock}`);
-      Bun.sleepSync(20);
+      sleepSync(20);
     }
   }
   try {

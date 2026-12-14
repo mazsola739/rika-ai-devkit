@@ -38,6 +38,20 @@ Folder names `rika map` leaves out, besides `node_modules`, `dist`, `build`, `co
 
 ## `servers`
 
+A tunnel gives a port of this machine a public `https` address, to open the project on a phone or show it to
+someone:
+
+```json
+{ "name": "phone", "tunnel": 5173 }
+```
+
+Without a `run` it starts [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/),
+which has to be installed. Another tunnel program goes in `run`, with `{target}` for the port. The address shows
+under the server on the web page (with a Copy button) and in `rika server ensure phone`; addresses of trycloudflare,
+ngrok, localtunnel, dev tunnels, localhost.run, serveo and Tailscale are recognised. **Anyone who has the address
+reaches that port** while the tunnel runs: stop it when you are done. Some dev servers refuse an unknown host name
+(Vite: `server.allowedHosts`).
+
 What `rika server`, the agents and the web page start and stop.
 
 | Key | |
@@ -68,7 +82,7 @@ Run in order by `rika check`, the pre-commit, the `rika-stop-check` plugin, `rik
 ## `test`
 
 What `rika test` and the Tests page run: `run` (a shell command) and an optional `cwd`. Without it: `commands.test`,
-then the `test` script of `package.json` (`bun run test`).
+then the `test` script of `package.json` (for example `npm run test`).
 
 ## `team`
 

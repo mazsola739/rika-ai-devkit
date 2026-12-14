@@ -15,7 +15,10 @@ live indicator. The console at the bottom shows the output of whatever you run, 
 
 Counters (servers up, checks failing, open tasks, live agents), then:
 
-- **Servers**: each entry of `servers` with its state, address and who started it; Start, Stop, Log.
+- **Servers**: each entry of `servers` with its state, address and who started it; Start, Stop, Log. A tunnel's
+  public address shows under its name, with Copy.
+- **Tests**: besides the failures, every test of the last run by file or module. A runner that names only failures
+  (pytest, go test) needs `-v` for the whole list.
 - **Checks**: each check with its last result; Run one, or Run all on every file.
 
 ## Tasks

@@ -52,7 +52,6 @@ Linux, macOS and Windows.
 
 - Published: the npm package `rika-ai-devkit` (MIT) goes out from a version tag through Trusted Publishing; the
   plugins install from GitHub. Started by Node (`npx`), `rika` hands over to Bun, or says how to get it.
-- Windows: a server started from `rika ui` in a terminal goes down with Ctrl+C there (one console). Started by an
-  agent (`rika server ensure`) it runs on. A new process group would fix it, but with it a Bun server's output is lost.
-- Claims of files in other worktrees only show in the overview; a warning at the edit would need a non-blocking
-  hook message.
+- Built in 0.2.0 (2026-12-14): runs on Node as well as Bun; tunnels with their public address on the page; every
+  test by group; a warning at the edit of a file another worktree also changes; on Windows each server is held by a
+  small process of its own, so it survives the command or page that started it and Stop finds it.

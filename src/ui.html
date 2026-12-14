@@ -219,6 +219,12 @@
   .ac .done span { color:var(--text-3); text-decoration:line-through; }
 
   /* Tests and changes */
+  .public { display:flex; align-items:center; gap:6px; margin-top:6px; white-space:nowrap; }
+  details.failure .count-ok { color:var(--text-3); font-size:12px; margin-left:auto; }
+  details.failure summary .icon.ok { color:var(--green); }
+  .test-row { display:flex; gap:10px; padding:4px 16px 4px 42px; font-size:13px; }
+  .test-row.failed { color:var(--red); }
+  .test-row.skipped { color:var(--text-3); }
   details.failure { border-top:1px solid var(--border); }
   details.failure:first-child { border-top:none; }
   details.failure summary { display:flex; align-items:center; gap:10px; padding:11px 16px; cursor:pointer; list-style:none; }
@@ -533,6 +539,12 @@ function renderServers() {
   const rows = list.map((s) => {
     const [word, color] = serverState(s);
     const running = s.up || s.started || s.ports.some((p) => p.open);
+    const links = (s.links ?? []).map((link) =>
+      el('span', { className: 'public' }, [
+        el('a', { className: 'port', href: link, target: '_blank', rel: 'noopener' }, [link.replace('https://', ''), icon('ext')]),
+        button('Copy', { kind: 'ghost', title: 'Copy the public address', onClick: () => copyText(link) }),
+      ]),
+    );
     const ports = el(
       'div',
       { className: 'ports' },
@@ -546,7 +558,7 @@ function renderServers() {
     );
     const logKey = `server/${enc(s.name)}`;
     return el('tr', {}, [
-      el('td', {}, [el('div', { className: 'cell-title', textContent: s.name }), el('div', { className: 'cell-sub mono', textContent: s.cwd ? `${s.cwd} › ${s.run}` : s.run, title: s.run })]),
+      el('td', {}, [el('div', { className: 'cell-title', textContent: s.name }), el('div', { className: 'cell-sub mono', textContent: s.cwd ? `${s.cwd} › ${s.run}` : s.run, title: s.run }), ...links]),
       el('td', {}, [ports]),
       el('td', {}, [badge(word, color)]),
       el('td', { className: 'actions' }, [
@@ -834,7 +846,29 @@ function renderTests() {
       : last && last.code !== 0
         ? [el('div', { className: 'alert error' }, [icon('warn'), el('div', { textContent: 'The tests failed, but no test names were found in the output. Open Output to read it.' })])]
         : []),
+    ...testGroups(last?.groups ?? []),
   );
+}
+
+/** Every test of the last run by file or module; a group with a failure starts open. */
+function testGroups(groups) {
+  if (!groups.length) return [];
+  const rows = groups.map((g) =>
+    el('details', { className: 'failure', open: g.failed > 0 }, [
+      el('summary', {}, [
+        el('span', { className: `badge plain ${g.failed ? 'red' : 'green'}`, textContent: g.failed ? `${g.failed} failed` : 'ok' }),
+        el('span', { className: 'cell-title mono', textContent: g.name }),
+        el('span', { className: 'count-ok', textContent: `${g.passed} passed${g.skipped ? ` · ${g.skipped} skipped` : ''}` }),
+      ]),
+      ...g.tests.map((t) => el('div', { className: `test-row ${t.status}` }, [el('span', { textContent: t.status === 'passed' ? '✓' : t.status === 'failed' ? '✕' : '○' }), el('span', { textContent: t.name })])),
+    ]),
+  );
+  return [
+    el('div', { className: 'card' }, [
+      el('div', { className: 'card-head' }, [el('h2', { textContent: 'All tests' }), el('span', { className: 'hint', textContent: 'by file or module' })]),
+      el('div', {}, rows),
+    ]),
+  ];
 }
 
 /* ---------- Changes ---------- */

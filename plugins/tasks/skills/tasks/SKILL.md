@@ -16,4 +16,4 @@ only through `rika task` or the web page, never by editing the files. Output is 
 | `rika task done <id> --summary TEXT` | finished: what was done, in a sentence or two |
 
 Before starting work that has no task, ask the user whether to add one. Use your branch (or worktree) name with
-`--as`, so the board shows where the work is. If `rika` is not found, use `bun "${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs"`.
+`--as`, so the board shows where the work is. If `rika` is not found, use `node "${CLAUDE_PLUGIN_ROOT}/bin/rika.mjs"`.

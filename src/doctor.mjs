@@ -28,7 +28,10 @@ function configFindings(root) {
   for (const [i, item] of (config.checks ?? []).entries())
     if (!item.name || !item.run) out.push(['FAIL', `${CONFIG_FILE}: checks[${i}] needs a "name" and a "run"`]);
   for (const [i, item] of (config.servers ?? []).entries()) {
-    if (!item.name || !item.run) out.push(['FAIL', `${CONFIG_FILE}: servers[${i}] needs a "name" and a "run"`]);
+    if (!item.name || !(item.run || item.tunnel)) out.push(['FAIL', `${CONFIG_FILE}: servers[${i}] needs a "name" and a "run"`]);
+    if (item.tunnel && !Number.isInteger(item.tunnel)) out.push(['FAIL', `${CONFIG_FILE}: servers[${i}].tunnel must be a port number`]);
+    if (item.tunnel && !item.run && spawnSync('cloudflared', ['--version']).error)
+      out.push(['warn', `servers[${i}]: the tunnel needs cloudflared on the PATH`]);
     if (item.ports && !(Array.isArray(item.ports) && item.ports.every(Number.isInteger)))
       out.push(['FAIL', `${CONFIG_FILE}: servers[${i}].ports must be a list of port numbers`]);
   }
@@ -40,7 +43,8 @@ function configFindings(root) {
 
 export function doctor(root) {
   const out = [];
-  out.push(newer(Bun.version, '1.4.0') ? ['ok', `bun ${Bun.version}`] : ['FAIL', `bun ${Bun.version}: rika needs 1.4 or newer`]);
+  const bun = process.versions.bun;
+  out.push(['ok', bun ? `bun ${bun}` : `node ${process.versions.node}`]);
   const gitVersion = spawnSync('git', ['--version'], { encoding: 'utf8' }).stdout?.match(/(\d+\.\d+\.\d+)/)?.[1];
   if (!gitVersion) out.push(['FAIL', 'git is not on the PATH']);
   else if (!newer(gitVersion, '2.38.0')) out.push(['warn', `git ${gitVersion}: conflict detection needs 2.38 or newer`]);

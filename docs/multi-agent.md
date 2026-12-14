@@ -58,6 +58,9 @@ and `RIKA_PORT_OFFSET`.
 
 `rika work list` shows the worktrees; `rika work done <name>` removes one once everything in it is committed.
 
+When a session first edits a file that a session in another worktree also edits, the edit goes on, and the agent is
+told who has it and where, so it can keep its change small.
+
 ## Shared servers
 
 `rika server ensure <name>` starts a server only when it is not running yet, whoever started it (another agent,
