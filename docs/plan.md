@@ -55,3 +55,5 @@ Linux, macOS and Windows.
 - Built in 0.2.0 (2026-12-14): runs on Node as well as Bun; tunnels with their public address on the page; every
   test by group; a warning at the edit of a file another worktree also changes; on Windows each server is held by a
   small process of its own, so it survives the command or page that started it and Stop finds it.
+- Built in 0.3.0 (2026-12-15): the requests notepad (`rika todo`, the plugin `rika-todo`) and the optional phone
+  tunnel plugin (`rika tunnel`, `rika-tunnel`); nine plugins in all.
